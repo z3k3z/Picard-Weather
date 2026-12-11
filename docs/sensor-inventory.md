@@ -11,7 +11,7 @@
 ## WS02 - AcuRite Iris (5-in-1)
 
 - Status: Active
-- Frequency: 433.92 MHz (anticipated)
+- Frequency: 433.92 MHz (verified)
 - Exact model: TBD
 - Measurements:
   - Temperature
@@ -20,10 +20,10 @@
   - Wind direction
   - Rainfall
   - Battery status
-- RF protocol: AcuRite 5-in-1 (anticipated)
+- RF protocol: AcuRite 5-in-1 (verified)
 - Decoder: rtl_433
-- Transmitted sensor identifier: TBD
-- Transmission interval: TBD
+- Transmitted sensor identifier: 1534, channel B
+- Transmission interval: Approximately 18-19 seconds
 - Integration: Initial proof of concept
 
 ## Architectural Requirements
