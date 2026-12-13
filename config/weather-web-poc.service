@@ -1,0 +1,23 @@
+[Unit]
+Description=Picard Weather Web POC
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zeke
+WorkingDirectory=/home/zeke/Picard/weather/poc/latest-readings/backend
+
+ExecStart=/home/zeke/Picard/weather/.venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8085
+
+Restart=on-failure
+RestartSec=5
+
+Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=true
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
