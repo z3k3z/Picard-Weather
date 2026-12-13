@@ -1,0 +1,68 @@
+:root {
+    font-family: system-ui, sans-serif;
+    color: #222;
+    background: #f4f5f6;
+}
+
+body {
+    margin: 0;
+    padding: 16px;
+}
+
+main {
+    max-width: 850px;
+    margin: 24px auto;
+    padding: 20px;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+}
+
+h1 {
+    margin-top: 0;
+}
+
+h2 {
+    font-size: 1.2rem;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 12px 8px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+}
+
+th {
+    background: #eee;
+}
+
+td:nth-child(2) {
+    font-weight: 600;
+}
+
+#sensor-name,
+#status {
+    color: #666;
+}
+
+#status {
+    font-size: 0.85rem;
+}
+
+@media (max-width: 600px) {
+    main {
+        padding: 12px;
+    }
+
+    th,
+    td {
+        font-size: 0.8rem;
+        padding: 10px 4px;
+    }
+}

@@ -23,3 +23,17 @@ provider = LatestReadingsProvider(
 )
 def get_latest_readings() -> LatestReadings:
     return provider.get_latest()
+
+from fastapi.staticfiles import StaticFiles
+
+frontend_dir = (
+    Path(__file__).resolve().parent.parent
+    / "frontend"
+    / "dist"
+)
+
+app.mount(
+    "/",
+    StaticFiles(directory=frontend_dir, html=True),
+    name="frontend",
+)
