@@ -1,23 +1,22 @@
 from datetime import datetime
-from typing import Generic, TypeVar
+from typing import Literal
 
-from pydantic import BaseModel
-
-T = TypeVar("T")
+from pydantic import BaseModel, Field
 
 
-class Measurement(BaseModel, Generic[T]):
-    value: T
+class Measurement(BaseModel):
+    measurement_id: str
+    value: bool | int | float | str | None
     unit: str
-    observed_at: datetime
+    observed_at: datetime | None
+
+
+class SensorReadings(BaseModel):
+    sensor_id: str
+    sensor_name: str
+    measurements: list[Measurement] = Field(default_factory=list)
 
 
 class LatestReadings(BaseModel):
-    sensor_id: str
-    sensor_name: str
-    temperature: Measurement[float] | None = None
-    humidity: Measurement[float] | None = None
-    wind_speed: Measurement[float] | None = None
-    wind_direction: Measurement[float] | None = None
-    rain_counter: Measurement[float] | None = None
-    battery_ok: Measurement[bool] | None = None
+    schema_version: Literal["1.0"] = "1.0"
+    sensors: list[SensorReadings] = Field(default_factory=list)

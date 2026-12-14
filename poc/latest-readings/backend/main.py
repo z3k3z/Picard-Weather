@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from models import LatestReadings
 from readings import LatestReadingsProvider
@@ -8,12 +9,11 @@ from readings import LatestReadingsProvider
 
 app = FastAPI(
     title="Picard Weather",
-    version="0.1.0",
-    description="Latest weather readings proof of concept",
+    version="0.2.0",
 )
 
 provider = LatestReadingsProvider(
-    archive_dir=Path("/var/lib/weather/raw")
+    Path("/var/lib/weather/raw")
 )
 
 
@@ -24,7 +24,6 @@ provider = LatestReadingsProvider(
 def get_latest_readings() -> LatestReadings:
     return provider.get_latest()
 
-from fastapi.staticfiles import StaticFiles
 
 frontend_dir = (
     Path(__file__).resolve().parent.parent
