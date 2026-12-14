@@ -11,7 +11,7 @@ import type {
 import {
     formatLabel,
     formatValue,
-    formatTimestamp
+    formatObservationAge
 } from "./formatters";
 
 const REFRESH_INTERVAL_MS = 15000;
@@ -41,8 +41,17 @@ function createMeasurementRow(
     row.insertCell().textContent =
         formatValue(measurement);
 
-    row.insertCell().textContent =
-        formatTimestamp(measurement.observed_at);
+    const observedCell = row.insertCell();
+
+    observedCell.textContent =
+        formatObservationAge(measurement.observed_at);
+
+    if (measurement.observed_at !== null) {
+        observedCell.title =
+            new Date(
+                measurement.observed_at
+            ).toLocaleString();
+    }
 
     return row;
 }
