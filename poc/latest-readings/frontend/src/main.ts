@@ -14,7 +14,13 @@ import {
     formatObservationAge
 } from "./formatters";
 
+import { ObservationHistory } from "./history";
+import { classifyTrend } from "./trends";
+import { createTrendIndicator } from "./trend-indicators";
+
 const REFRESH_INTERVAL_MS = 15000;
+
+const observationHistory = new ObservationHistory();
 
 function requireElement(id: string): HTMLElement {
     const element = document.getElementById(id);
@@ -30,6 +36,7 @@ const sensorsElement = requireElement("sensors");
 const statusElement = requireElement("status");
 
 function createMeasurementRow(
+    sensorId: string,
     measurement: Measurement
 ): HTMLTableRowElement {
 
@@ -38,8 +45,38 @@ function createMeasurementRow(
     row.insertCell().textContent =
         formatLabel(measurement.measurement_id);
 
-    row.insertCell().textContent =
-        formatValue(measurement);
+    // Measurement value and trend indicator.
+
+    const valueCell = row.insertCell();
+
+    const valueContainer = document.createElement("span");
+    valueContainer.className = "measurement-value";
+
+    const valueText = document.createElement("span");
+    valueText.textContent = formatValue(measurement);
+
+    valueContainer.appendChild(valueText);
+
+    const history = observationHistory.get(
+        sensorId,
+        measurement.measurement_id
+    );
+
+    const trend = classifyTrend(
+        measurement.measurement_id,
+        measurement.unit,
+        history
+    );
+
+    const indicator = createTrendIndicator(trend);
+
+    if (indicator !== null) {
+        valueContainer.appendChild(indicator);
+    }
+
+    valueCell.appendChild(valueContainer);
+
+    // Relative observation age.
 
     const observedCell = row.insertCell();
 
@@ -89,7 +126,10 @@ function createSensorTable(
 
     for (const measurement of sensor.measurements) {
         body.appendChild(
-            createMeasurementRow(measurement)
+            createMeasurementRow(
+                sensor.sensor_id,
+                measurement
+            )
         );
     }
 
@@ -109,6 +149,8 @@ async function refresh(): Promise<void> {
 
     try {
         const readings = await getLatestReadings();
+
+        observationHistory.update(readings);
 
         render(readings);
 

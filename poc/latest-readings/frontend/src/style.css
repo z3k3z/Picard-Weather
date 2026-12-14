@@ -95,3 +95,28 @@ th,
 td {
     overflow-wrap: anywhere;
 }
+
+.measurement-value {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.trend-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    color: #555;
+    flex-shrink: 0;
+}
+
+.trend-indicator svg {
+    width: 24px;
+    height: 18px;
+}
+
+.trend-insufficient_data {
+    opacity: 0.4;
+}
