@@ -15,12 +15,57 @@ export function formatLabel(measurementId: string): string {
             .replace(/^./, c => c.toUpperCase());
 }
 
-export function formatTimestamp(
+export function formatObservationAge(
     timestamp: string | null
 ): string {
-    return timestamp
-        ? new Date(timestamp).toLocaleString()
-        : "—";
+    if (timestamp === null) {
+        return "—";
+    }
+
+    const observedTime = Date.parse(timestamp);
+
+    if (!Number.isFinite(observedTime)) {
+        return "Invalid timestamp";
+    }
+
+    const ageSeconds = Math.floor(
+        (Date.now() - observedTime) / 1000
+    );
+
+    if (ageSeconds < 0) {
+        return "Clock discrepancy";
+    }
+
+    if (ageSeconds === 0) {
+        return "Just now";
+    }
+
+    if (ageSeconds < 60) {
+        return `${ageSeconds}s ago`;
+    }
+
+    if (ageSeconds < 3600) {
+        const minutes = Math.floor(ageSeconds / 60);
+        const seconds = ageSeconds % 60;
+
+        return `${minutes}m ${seconds}s ago`;
+    }
+
+    if (ageSeconds < 86400) {
+        const hours = Math.floor(ageSeconds / 3600);
+        const minutes = Math.floor(
+            (ageSeconds % 3600) / 60
+        );
+
+        return `${hours}h ${minutes}m ago`;
+    }
+
+    const days = Math.floor(ageSeconds / 86400);
+    const hours = Math.floor(
+        (ageSeconds % 86400) / 3600
+    );
+
+    return `${days}d ${hours}h ago`;
 }
 
 function formatDirection(degrees: number): string {
