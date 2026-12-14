@@ -2,17 +2,9 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from models import LatestReadings, Measurement
+from models import LatestReadings, Measurement, SensorReadings
+from sensors import SENSOR_REGISTRY
 
-"""
-- reserve the original measurement units.
-- Interpret the acquisition timestamps explicitly as UTC.
-- Identify our existing AcuRite Iris by model, identifier and channel.
-- Retrieve the latest value of each measurement independently.
-- Search previous daily files if necessary.
-- Ignore incomplete JSON records that might be encountered during concurrent acquisition.
-- Perform no historical analysis or aggregation.
-"""
 
 class LatestReadingsProvider:
 
@@ -20,77 +12,128 @@ class LatestReadingsProvider:
         self.archive_dir = archive_dir
 
     def get_latest(self) -> LatestReadings:
-        readings = LatestReadings(
-            sensor_id="WS02",
-            sensor_name="AcuRite Iris",
-        )
 
-        fields = {
-            "temperature_F": ("temperature", "F"),
-            "humidity": ("humidity", "%"),
-            "wind_avg_km_h": ("wind_speed", "km/h"),
-            "wind_dir_deg": ("wind_direction", "deg"),
-            "rain_in": ("rain_counter", "in"),
-            "battery_ok": ("battery_ok", ""),
+        sensor_lookup = {
+            (
+                sensor.rf_model,
+                sensor.rf_id,
+                sensor.rf_channel,
+            ): sensor
+            for sensor in SENSOR_REGISTRY
         }
 
-        remaining = set(fields)
+        collected = {
+            sensor.sensor_id: {}
+            for sensor in SENSOR_REGISTRY
+        }
 
-        files = sorted(
+        remaining = sum(
+            len(sensor.measurements)
+            for sensor in SENSOR_REGISTRY
+        )
+
+        archive_files = sorted(
             self.archive_dir.glob("*.jsonl"),
             reverse=True,
         )
 
-        for path in files:
-            with path.open(encoding="utf-8") as source:
-                lines = source.readlines()
+        for archive_file in archive_files:
+
+            if remaining == 0:
+                break
+
+            with archive_file.open(
+                "r", encoding="utf-8"
+            ) as handle:
+                lines = handle.readlines()
 
             for line in reversed(lines):
+
+                if remaining == 0:
+                    break
+
                 try:
                     record = json.loads(line)
                 except json.JSONDecodeError:
                     continue
 
-                if (
-                    record.get("model") != "Acurite-5n1"
-                    or record.get("id") != 1534
-                    or record.get("channel") != "B"
-                ):
+                if not isinstance(record, dict):
                     continue
 
-                observed_at = datetime.fromisoformat(
-                    record["time"]
+                rf_identity = (
+                    record.get("model"),
+                    record.get("id"),
+                    record.get("channel"),
                 )
+
+                sensor = sensor_lookup.get(rf_identity)
+
+                if sensor is None:
+                    continue
+
+                try:
+                    observed_at = datetime.fromisoformat(
+                        record["time"]
+                    )
+                except (KeyError, ValueError, TypeError):
+                    continue
 
                 if observed_at.tzinfo is None:
                     observed_at = observed_at.replace(
                         tzinfo=timezone.utc
                     )
 
-                for key in list(remaining):
-                    if key not in record:
+                measurements = collected[sensor.sensor_id]
+
+                for definition in sensor.measurements:
+
+                    measurement_id = definition.measurement_id
+
+                    if measurement_id in measurements:
                         continue
 
-                    attribute, unit = fields[key]
+                    value = record.get(definition.source_field)
 
-                    value = record[key]
+                    if value is None:
+                        continue
 
-                    if key == "battery_ok":
-                        value = bool(value)
+                    if definition.converter is not None:
+                        value = definition.converter(value)
 
-                    setattr(
-                        readings,
-                        attribute,
-                        Measurement(
-                            value=value,
-                            unit=unit,
-                            observed_at=observed_at,
-                        ),
+                    measurements[measurement_id] = Measurement(
+                        measurement_id=measurement_id,
+                        value=value,
+                        unit=definition.unit,
+                        observed_at=observed_at,
                     )
 
-                    remaining.remove(key)
+                    remaining -= 1
 
-                if not remaining:
-                    return readings
+        result = LatestReadings()
 
-        return readings
+        for sensor in SENSOR_REGISTRY:
+
+            sensor_readings = SensorReadings(
+                sensor_id=sensor.sensor_id,
+                sensor_name=sensor.sensor_name,
+            )
+
+            for definition in sensor.measurements:
+
+                measurement = collected[sensor.sensor_id].get(
+                    definition.measurement_id
+                )
+
+                if measurement is None:
+                    measurement = Measurement(
+                        measurement_id=definition.measurement_id,
+                        value=None,
+                        unit=definition.unit,
+                        observed_at=None,
+                    )
+
+                sensor_readings.measurements.append(measurement)
+
+            result.sensors.append(sensor_readings)
+
+        return result
