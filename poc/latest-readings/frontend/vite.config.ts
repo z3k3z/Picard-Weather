@@ -8,7 +8,7 @@ export default defineConfig({
         allowedHosts: ["picard"],
         proxy: {
             "/api": {
-                target: "http://192.168.10.180:8085"
+                target: "http://192.168.10.180:8086"
             }
         }
     }

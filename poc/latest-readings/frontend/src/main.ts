@@ -1,7 +1,18 @@
 import "./style.css";
 
 import { getLatestReadings } from "./api";
-import type { LatestReadings, Measurement } from "./models";
+
+import type {
+    LatestReadings,
+    SensorReadings,
+    Measurement
+} from "./models";
+
+import {
+    formatLabel,
+    formatValue,
+    formatTimestamp
+} from "./formatters";
 
 const REFRESH_INTERVAL_MS = 15000;
 
@@ -15,106 +26,98 @@ function requireElement(id: string): HTMLElement {
     return element;
 }
 
-const readingsElement = requireElement("readings");
-const sensorElement = requireElement("sensor-name");
+const sensorsElement = requireElement("sensors");
 const statusElement = requireElement("status");
 
-function formatTimestamp(timestamp: string): string {
-    return new Date(timestamp).toLocaleString();
-}
-
-function formatDirection(degrees: number): string {
-    const directions = [
-        "N", "NNE", "NE", "ENE",
-        "E", "ESE", "SE", "SSE",
-        "S", "SSW", "SW", "WSW",
-        "W", "WNW", "NW", "NNW"
-    ];
-
-    const index = Math.round(degrees / 22.5) % 16;
-    const direction = directions[index] ?? "";
-
-    return `${direction} (${degrees.toFixed(1)}°)`;
-}
-
-function createRow<T>(
-    label: string,
-    measurement: Measurement<T> | null,
-    formatter: (value: T) => string
+function createMeasurementRow(
+    measurement: Measurement
 ): HTMLTableRowElement {
 
     const row = document.createElement("tr");
 
-    const labelCell = row.insertCell();
-    const valueCell = row.insertCell();
-    const timeCell = row.insertCell();
+    row.insertCell().textContent =
+        formatLabel(measurement.measurement_id);
 
-    labelCell.textContent = label;
+    row.insertCell().textContent =
+        formatValue(measurement);
 
-    valueCell.textContent = measurement
-        ? formatter(measurement.value)
-        : "Unavailable";
-
-    timeCell.textContent = measurement
-        ? formatTimestamp(measurement.observed_at)
-        : "—";
+    row.insertCell().textContent =
+        formatTimestamp(measurement.observed_at);
 
     return row;
 }
 
-function render(readings: LatestReadings): void {
-    sensorElement.textContent =
-        `${readings.sensor_name} · ${readings.sensor_id}`;
+function createSensorTable(
+    sensor: SensorReadings
+): HTMLElement {
 
-    readingsElement.replaceChildren(
-        createRow(
-            "Temperature",
-            readings.temperature,
-            value => `${value.toFixed(1)} °F`
-        ),
-        createRow(
-            "Relative humidity",
-            readings.humidity,
-            value => `${value.toFixed(0)} %`
-        ),
-        createRow(
-            "Wind speed",
-            readings.wind_speed,
-            value => `${(value / 1.609344).toFixed(1)} mph`
-        ),
-        createRow(
-            "Wind direction",
-            readings.wind_direction,
-            formatDirection
-        ),
-        createRow(
-            "Rain counter",
-            readings.rain_counter,
-            value => `${value.toFixed(2)} in`
-        ),
-        createRow(
-            "Battery",
-            readings.battery_ok,
-            value => value ? "OK" : "Low"
-        )
+    const section = document.createElement("section");
+    section.className = "sensor";
+
+    const heading = document.createElement("h3");
+    heading.textContent = sensor.sensor_name;
+
+    const identity = document.createElement("p");
+    identity.className = "sensor-id";
+    identity.textContent = sensor.sensor_id;
+
+    const table = document.createElement("table");
+
+    const header = table.createTHead().insertRow();
+
+    for (const label of [
+        "Measurement",
+        "Value",
+        "Observed"
+    ]) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = label;
+        header.appendChild(cell);
+    }
+
+    const body = table.createTBody();
+
+    for (const measurement of sensor.measurements) {
+        body.appendChild(
+            createMeasurementRow(measurement)
+        );
+    }
+
+    section.append(heading, identity, table);
+
+    return section;
+}
+
+function render(readings: LatestReadings): void {
+
+    sensorsElement.replaceChildren(
+        ...readings.sensors.map(createSensorTable)
     );
 }
 
 async function refresh(): Promise<void> {
+
     try {
         const readings = await getLatestReadings();
 
         render(readings);
 
         statusElement.textContent =
-            `Last refreshed: ${new Date().toLocaleString()}`;
+            `Last refreshed: ${new Date().toLocaleString()}`
+            + ` | Schema ${readings.schema_version}`;
 
     } catch (error) {
+
         statusElement.textContent =
             `Unable to refresh readings: ${String(error)}`;
 
     } finally {
-        window.setTimeout(refresh, REFRESH_INTERVAL_MS);
+
+        window.setTimeout(
+            refresh,
+            REFRESH_INTERVAL_MS
+        );
     }
 }
 

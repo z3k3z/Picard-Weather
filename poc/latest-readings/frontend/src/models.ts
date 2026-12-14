@@ -1,17 +1,20 @@
-export interface Measurement<T> {
-    value: T;
+export type MeasurementValue =
+    boolean | number | string | null;
+
+export interface Measurement {
+    measurement_id: string;
+    value: MeasurementValue;
     unit: string;
-    observed_at: string;
+    observed_at: string | null;
+}
+
+export interface SensorReadings {
+    sensor_id: string;
+    sensor_name: string;
+    measurements: Measurement[];
 }
 
 export interface LatestReadings {
-    sensor_id: string;
-    sensor_name: string;
-
-    temperature: Measurement<number> | null;
-    humidity: Measurement<number> | null;
-    wind_speed: Measurement<number> | null;
-    wind_direction: Measurement<number> | null;
-    rain_counter: Measurement<number> | null;
-    battery_ok: Measurement<boolean> | null;
+    schema_version: "1.0";
+    sensors: SensorReadings[];
 }
