@@ -12,10 +12,6 @@ body {
 main {
     max-width: 850px;
     margin: 24px auto;
-    padding: 20px;
-    background: white;
-    border: 1px solid #ddd;
-    border-radius: 8px;
 }
 
 h1 {
@@ -56,10 +52,6 @@ td:nth-child(2) {
 }
 
 @media (max-width: 600px) {
-    main {
-        padding: 12px;
-    }
-
     th,
     td {
         font-size: 0.8rem;
@@ -148,4 +140,209 @@ td {
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
+}
+
+/*
+ * Sensor-oriented weather presentation.
+ *
+ * Layout separates measurement identity and historical
+ * context from current values and observation ages.
+ */
+
+.sensor-card {
+    margin-top: 24px;
+    padding: 20px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: white;
+}
+
+.sensor-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #ddd;
+}
+
+.sensor-identity {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sensor-card-title {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.sensor-measurements {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding-top: 20px;
+}
+
+.measurement-row {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr) minmax(0, auto);
+    align-items: center;
+    gap: 16px;
+}
+
+.measurement-description {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.measurement-label {
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.measurement-extrema {
+    color: #666;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.measurement-reading {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    min-width: 0;
+    text-align: right;
+}
+
+.sensor-card .measurement-value {
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.measurement-number {
+    font-size: 1.35rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.measurement-unit {
+    color: #555;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.observation-age {
+    color: #666;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+
+    .sensor-card {
+        padding: 12px;
+    }
+
+    .sensor-card-title {
+        font-size: 1.1rem;
+    }
+
+    .measurement-row {
+        gap: 8px;
+    }
+
+    .measurement-label {
+        font-size: 0.9rem;
+    }
+
+    .measurement-number {
+        font-size: 1.15rem;
+    }
+
+    .measurement-extrema {
+        font-size: 0.8rem;
+    }
+}
+
+/*
+ * Reported sensor battery condition.
+ *
+ * Battery graphics represent categorical condition,
+ * not quantitative remaining battery capacity.
+ */
+
+.battery-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.battery-indicator svg {
+    width: 28px;
+    height: 21px;
+}
+
+.battery-ok {
+    color: #21834b;
+}
+
+.battery-low {
+    color: #b33a3a;
+}
+
+.battery-unavailable {
+    color: #888;
+}
+
+.battery-invalid {
+    color: #926000;
+}
+
+.battery-low {
+    color: #b33a3a;
+    animation: battery-low-flash 1s step-end infinite;
+}
+
+/*
+ * Low battery warning:
+ * 500 milliseconds visible,
+ * 500 milliseconds hidden.
+ *
+ * Animation is a presentation operation and does
+ * not depend on retrieval or polling frequency.
+ */
+
+@keyframes battery-low-flash {
+    0% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}
+
+/*
+ * Respect accessibility preferences while preserving
+ * the visible low battery warning.
+ */
+
+@media (prefers-reduced-motion: reduce) {
+    .battery-low {
+        animation: none;
+        opacity: 1;
+    }
 }

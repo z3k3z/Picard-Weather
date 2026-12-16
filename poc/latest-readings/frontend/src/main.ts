@@ -12,7 +12,7 @@
  * - Configure and start independent API pollers.
  * - Accept successful retrieval results.
  * - Record retrieval failures.
- * - Render available environmental measurements.
+ # - Coordinate sensor-oriented dashboard presentation.
  * - Present independent retrieval status information.
  * - Coordinate application shutdown.
  *
@@ -28,7 +28,8 @@
  * - Preserve previously accepted data following failures.
  * - Distinguish analytical unavailability from errors.
  * - Accept snapshots following backend restarts.
- * - Preserve existing environmental measurement presentation.
+ * - Present independently accepted environmental
+ *   measurements and backend analytical information.
  *
  * Semantics
  * ---------
@@ -53,12 +54,16 @@
  *
  * Both retrieval paths use a five-second request timeout.
  *
+ * Sensor card construction is delegated to a dedicated
+ *  presentation module.
+ *
+ * The application entry point coordinates presentation
+ *  replacement but does not construct measurement-level
+ *  DOM elements.
+ *
  * POC Limitations
  * ---------------
  * Rendering uses direct DOM construction.
- *
- * Analytical result presentation is introduced separately
- * from polling and state integration.
  *
  * Status timestamps currently describe retrieval events
  * and analytical evaluation boundaries.
@@ -86,29 +91,16 @@ import { ApplicationState } from "./app-state";
 import { Poller } from "./poller";
 
 import type {
-    LatestReadings,
-    SensorReadings,
-    Measurement
-} from "./models";
-
-import type {
     AnalysisResponse
 } from "./analysis-models";
 
-import {
-    formatLabel,
-    formatValue,
-    formatObservationAge
-} from "./formatters";
+import type {
+    LatestReadings
+} from "./models";
 
 import {
-    supportsTrend,
-    getTrendResult
-} from "./analysis-presentation";
-
-import {
-    createTrendIndicator
-} from "./trend-indicators";
+    createSensorCard
+} from "./sensor-card";
 
 
 const LATEST_REFRESH_INTERVAL_MS = 15000;
@@ -144,154 +136,39 @@ const state = new ApplicationState();
 
 
 /**
- * Construct a measurement row using the latest accepted
- * environmental measurement and available backend analytics.
+ * Render sensor cards using independently accepted
+ * latest readings and backend analytical information.
  *
- * Trend applicability is independent of analytical snapshot
- * availability. Applicable measurements display a neutral
- * indicator when analytical information is absent.
+ * Latest readings establish the sensor inventory and
+ * current measurement values.
  *
- * Retained analytical results remain accessible during
- * communication failures. Snapshot freshness presentation
- * is managed separately.
+ * Analytical information is optional and may have a
+ * different evaluation boundary.
+ *
+ * Previously accepted information remains available
+ * during retrieval failures.
+ *
+ * This function performs presentation replacement only.
+ * It does not initiate retrieval or analytical processing.
  */
-
-function createMeasurementRow(
-    sensorId: string,
-    measurement: Measurement
-): HTMLTableRowElement {
-
-    const row = document.createElement("tr");
-
-    row.insertCell().textContent =
-        formatLabel(measurement.measurement_id);
-
-    const valueCell = row.insertCell();
-
-    const valueContainer =
-        document.createElement("span");
-
-    valueContainer.className = "measurement-value";
-
-    const valueText = document.createElement("span");
-
-    valueText.textContent = formatValue(measurement);
-
-    valueContainer.appendChild(valueText);
-
-    // Presentation applicability is determined independently
-    // of whether an analytical snapshot has been accepted.
-
-    if (
-        supportsTrend(
-            sensorId,
-            measurement.measurement_id
-        )
-    ) {
-
-        const index =
-            state.analysis.data?.index ?? null;
-
-        const result = getTrendResult(
-            index,
-            sensorId,
-            measurement.measurement_id
-        );
-
-        const indicator =
-            createTrendIndicator(result);
-
-        if (indicator !== null) {
-
-            valueContainer.appendChild(indicator);
-        }
-    }
-
-    valueCell.appendChild(valueContainer);
-
-    const observedCell = row.insertCell();
-
-    observedCell.textContent =
-        formatObservationAge(measurement.observed_at);
-
-    if (measurement.observed_at !== null) {
-
-        observedCell.title =
-            new Date(
-                measurement.observed_at
-            ).toLocaleString();
-    }
-
-    return row;
-}
-
-
-function createSensorTable(
-    sensor: SensorReadings
-): HTMLElement {
-
-    const section = document.createElement("section");
-
-    section.className = "sensor";
-
-    const heading = document.createElement("h3");
-
-    heading.textContent = sensor.sensor_name;
-
-    const identity = document.createElement("p");
-
-    identity.className = "sensor-id";
-
-    identity.textContent = sensor.sensor_id;
-
-    const table = document.createElement("table");
-
-    const header = table.createTHead().insertRow();
-
-    for (const label of [
-        "Measurement",
-        "Value",
-        "Observed"
-    ]) {
-
-        const cell = document.createElement("th");
-
-        cell.scope = "col";
-
-        cell.textContent = label;
-
-        header.appendChild(cell);
-    }
-
-    const body = table.createTBody();
-
-    for (const measurement of sensor.measurements) {
-
-        body.appendChild(
-            createMeasurementRow(
-                sensor.sensor_id,
-                measurement
-            )
-        );
-    }
-
-    section.append(heading, identity, table);
-
-    return section;
-}
-
 
 function renderReadings(): void {
 
     const readings = state.latest.data;
 
     if (readings === null) {
+
         return;
     }
 
-    sensorsElement.replaceChildren(
-        ...readings.sensors.map(createSensorTable)
+    const index =
+        state.analysis.data?.index ?? null;
+
+    const cards = readings.sensors.map(
+        sensor => createSensorCard(sensor, index)
     );
+
+    sensorsElement.replaceChildren(...cards);
 }
 
 
