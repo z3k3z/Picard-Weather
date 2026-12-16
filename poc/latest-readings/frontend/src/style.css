@@ -12,10 +12,6 @@ body {
 main {
     max-width: 850px;
     margin: 24px auto;
-    padding: 20px;
-    background: white;
-    border: 1px solid #ddd;
-    border-radius: 8px;
 }
 
 h1 {
@@ -56,10 +52,6 @@ td:nth-child(2) {
 }
 
 @media (max-width: 600px) {
-    main {
-        padding: 12px;
-    }
-
     th,
     td {
         font-size: 0.8rem;
@@ -96,12 +88,17 @@ td {
     overflow-wrap: anywhere;
 }
 
-.measurement-value {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
+#analysis-status {
+    color: #666;
+    font-size: 0.85rem;
 }
+
+/*
+ * Backend-generated analytical trend indicators.
+ *
+ * Established dimensions and neutral styling are
+ * retained from the previous frontend analytics POC.
+ */
 
 .trend-indicator {
     display: inline-flex;
@@ -117,6 +114,435 @@ td {
     height: 18px;
 }
 
-.trend-insufficient_data {
+.trend-insufficient_data,
+.trend-unavailable {
     opacity: 0.4;
+}
+
+.trend-stale_data {
+    color: #926000;
+}
+
+.trend-invalid_data {
+    color: #a33;
+}
+
+/*
+ * Measurement values and associated analytical indicators.
+ *
+ * Inline flex layout maintains alignment between the
+ * measurement value and its trend indicator while allowing
+ * wrapping on narrow displays.
+ */
+
+.measurement-value {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/*
+ * Sensor-oriented weather presentation.
+ *
+ * Layout separates measurement identity and historical
+ * context from current values and observation ages.
+ */
+
+.sensor-card {
+    margin-top: 24px;
+    padding: 20px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: white;
+}
+
+.sensor-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #ddd;
+}
+
+.sensor-identity {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sensor-card-title {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.sensor-measurements {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding-top: 20px;
+}
+
+.measurement-row {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr) minmax(0, auto);
+    align-items: center;
+    gap: 16px;
+}
+
+.measurement-description {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.measurement-label {
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.measurement-extrema {
+    color: #666;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.measurement-reading {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    min-width: 0;
+    text-align: right;
+}
+
+.sensor-card .measurement-value {
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.measurement-number {
+    font-size: 1.35rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.measurement-unit {
+    color: #555;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.observation-age {
+    color: #666;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+
+    .sensor-card {
+        padding: 12px;
+    }
+
+    .sensor-card-title {
+        font-size: 1.1rem;
+    }
+
+    .measurement-row {
+        gap: 8px;
+    }
+
+    .measurement-label {
+        font-size: 0.9rem;
+    }
+
+    .measurement-number {
+        font-size: 1.15rem;
+    }
+
+    .measurement-extrema {
+        font-size: 0.8rem;
+    }
+}
+
+/*
+ * Reported sensor battery condition.
+ *
+ * Battery graphics represent categorical condition,
+ * not quantitative remaining battery capacity.
+ */
+
+.battery-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.battery-indicator svg {
+    width: 28px;
+    height: 21px;
+}
+
+.battery-ok {
+    color: #21834b;
+}
+
+.battery-low {
+    color: #b33a3a;
+}
+
+.battery-unavailable {
+    color: #888;
+}
+
+.battery-invalid {
+    color: #926000;
+}
+
+.battery-low {
+    color: #b33a3a;
+    animation: battery-low-flash 1s step-end infinite;
+}
+
+/*
+ * Low battery warning:
+ * 500 milliseconds visible,
+ * 500 milliseconds hidden.
+ *
+ * Animation is a presentation operation and does
+ * not depend on retrieval or polling frequency.
+ */
+
+@keyframes battery-low-flash {
+    0% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}
+
+/*
+ * Respect accessibility preferences while preserving
+ * the visible low battery warning.
+ */
+
+@media (prefers-reduced-motion: reduce) {
+    .battery-low {
+        animation: none;
+        opacity: 1;
+    }
+}
+
+/*
+ * Sensor reception reliability summary.
+ *
+ * Reliability bars use a consistent color rather
+ * than implying reception quality classifications.
+ */
+
+.reception-summary {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid #ddd;
+}
+
+.reception-summary-title {
+    margin: 0 0 16px;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.reception-windows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.reception-window {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.reception-window-label {
+    color: #666;
+    font-size: 0.8rem;
+}
+
+.reception-reliability-value {
+    font-size: 1.4rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.reception-value-unavailable {
+    color: #777;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+/*
+ * Native meter semantics are retained while browser-
+ * specific appearance is normalized where supported.
+ */
+
+.reception-reliability-bar {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 7px;
+    border: 0;
+    border-radius: 4px;
+    background: #e5e7eb;
+    overflow: hidden;
+}
+
+.reception-reliability-bar::-webkit-meter-bar {
+    height: 7px;
+    border: 0;
+    border-radius: 4px;
+    background: #e5e7eb;
+}
+
+.reception-reliability-bar::-webkit-meter-optimum-value,
+.reception-reliability-bar::-webkit-meter-suboptimum-value,
+.reception-reliability-bar::-webkit-meter-even-less-good-value {
+    border-radius: 4px;
+    background: #57936e;
+}
+
+.reception-reliability-bar::-moz-meter-bar {
+    border-radius: 4px;
+    background: #57936e;
+}
+
+@media (max-width: 600px) {
+
+    .reception-windows {
+        gap: 16px;
+    }
+
+    .reception-reliability-value {
+        font-size: 1.2rem;
+    }
+
+    .reception-value-unavailable {
+        font-size: 0.85rem;
+    }
+}
+
+/*
+ * Expandable reception diagnostics.
+ *
+ * Native details and summary controls preserve
+ * keyboard accessibility and browser interaction
+ * semantics.
+ *
+ * Table styling is scoped to reception diagnostics
+ * and does not reintroduce the previous measurement
+ * table presentation.
+ */
+
+.reception-diagnostics {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #e5e7eb;
+}
+
+.reception-diagnostics-toggle {
+    color: #555;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 4px 0;
+}
+
+.reception-diagnostics-toggle:hover {
+    color: #222;
+}
+
+.reception-diagnostics-toggle:focus-visible {
+    outline: 2px solid #64748b;
+    outline-offset: 4px;
+}
+
+.reception-diagnostics-table {
+    width: 100%;
+    margin-top: 12px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 0.8rem;
+}
+
+.reception-diagnostics-table th,
+.reception-diagnostics-table td {
+    padding: 8px 4px;
+    border-bottom: 1px solid #e5e7eb;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+}
+
+.reception-diagnostics-table thead th {
+    color: #666;
+    font-weight: 600;
+    text-align: right;
+}
+
+.reception-diagnostics-table th:first-child {
+    width: 46%;
+    text-align: left;
+}
+
+.reception-diagnostics-table tbody th {
+    font-weight: 400;
+    color: #444;
+}
+
+.reception-diagnostic-value {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.reception-diagnostic-unavailable {
+    color: #777;
+    font-size: 0.75rem;
+}
+
+.reception-diagnostics-note {
+    margin: 12px 0 0;
+    color: #777;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+@media (max-width: 600px) {
+
+    .reception-diagnostics-table {
+        font-size: 0.75rem;
+    }
+
+    .reception-diagnostics-table th,
+    .reception-diagnostics-table td {
+        padding: 7px 3px;
+    }
+
+    .reception-diagnostic-unavailable {
+        font-size: 0.7rem;
+    }
 }
