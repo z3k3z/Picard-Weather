@@ -12,9 +12,11 @@
  * - Configure and start independent API pollers.
  * - Accept successful retrieval results.
  * - Record retrieval failures.
- # - Coordinate sensor-oriented dashboard presentation.
+ * - Coordinate sensor-oriented dashboard presentation.
  * - Present independent retrieval status information.
  * - Coordinate application shutdown.
+ * - Preserve user-controlled presentation preferences
+ *   across dashboard reconstruction.
  *
  * Scope Boundaries
  * ----------------
@@ -61,6 +63,12 @@
  *  replacement but does not construct measurement-level
  *  DOM elements.
  *
+ * PresentationState maintains user-controlled display
+ * preferences independently of retrieved application data.
+ *
+ * Diagnostic expansion preferences are captured directly
+ * from the existing DOM before presentation replacement.
+ *
  * POC Limitations
  * ---------------
  * Rendering uses direct DOM construction.
@@ -102,6 +110,9 @@ import {
     createSensorCard
 } from "./sensor-card";
 
+import {
+    PresentationState
+} from "./presentation-state";
 
 const LATEST_REFRESH_INTERVAL_MS = 15000;
 
@@ -134,22 +145,62 @@ const analysisStatusElement = requireElement(
 
 const state = new ApplicationState();
 
+const presentationState = new PresentationState();
+
+/**
+ * Capture user-controlled presentation preferences
+ * from the currently displayed sensor cards.
+ *
+ * Diagnostic expansion state is captured immediately
+ * before DOM replacement to ensure that the most recent
+ * user interaction is preserved.
+ *
+ * Reading the native details.open property avoids
+ * dependence on asynchronous toggle events originating
+ * from previously reconstructed elements.
+ *
+ * Only operational sensor cards are inspected.
+ */
+
+function capturePresentationState(): void {
+
+    const diagnostics =
+        sensorsElement.querySelectorAll<HTMLDetailsElement>(
+            ".reception-diagnostics"
+        );
+
+    for (const section of diagnostics) {
+
+        const sensorId = section.dataset.sensorId;
+
+        if (sensorId === undefined) {
+
+            continue;
+        }
+
+        presentationState.setDiagnosticsExpanded(
+            sensorId,
+            section.open
+        );
+    }
+}
 
 /**
  * Render sensor cards using independently accepted
- * latest readings and backend analytical information.
+ * latest readings, backend analytical information
+ * and user-controlled presentation preferences.
  *
  * Latest readings establish the sensor inventory and
  * current measurement values.
  *
- * Analytical information is optional and may have a
- * different evaluation boundary.
+ * Analytical information may be unavailable or represent
+ * a different temporal evaluation boundary.
  *
- * Previously accepted information remains available
- * during retrieval failures.
+ * Existing presentation preferences are captured before
+ * reconstruction and restored in replacement cards.
  *
- * This function performs presentation replacement only.
- * It does not initiate retrieval or analytical processing.
+ * This function does not initiate retrieval or execute
+ * analytical calculations.
  */
 
 function renderReadings(): void {
@@ -161,16 +212,30 @@ function renderReadings(): void {
         return;
     }
 
+
+    // Preserve presentation preferences before replacing
+    // any existing sensor card elements.
+
+    capturePresentationState();
+
+
     const index =
         state.analysis.data?.index ?? null;
 
+
     const cards = readings.sensors.map(
-        sensor => createSensorCard(sensor, index)
+        sensor => createSensorCard(
+            sensor,
+            index,
+            presentationState.isDiagnosticsExpanded(
+                sensor.sensor_id
+            )
+        )
     );
+
 
     sensorsElement.replaceChildren(...cards);
 }
-
 
 function renderLatestStatus(): void {
 

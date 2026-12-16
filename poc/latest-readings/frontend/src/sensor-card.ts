@@ -18,6 +18,9 @@
  * - Expose analytical metadata through descriptive
  *   presentation attributes.
  * - Present reported battery condition in sensor headings.
+ * - Incorporate sensor reception reliability summaries.
+ * - Incorporate expandable reception diagnostics.
+ * - Restore caller-supplied diagnostic expansion state.
  *
  * Scope Boundaries
  * ----------------
@@ -117,6 +120,13 @@ import {
     createBatteryIndicator
 } from "./battery-indicator";
 
+import {
+    createReceptionSummary
+} from "./reception-summary";
+
+import {
+    createReceptionDiagnostics
+} from "./reception-diagnostics";
 
 /**
  * Construct an observation age presentation element.
@@ -335,11 +345,16 @@ function createMeasurementRow(
  *
  * The caller owns insertion into the document and
  * subsequent presentation replacement.
+ *
+ * The caller supplies the desired diagnostic expansion
+ * state. The card renderer does not own presentation
+ * preference persistence.
  */
 
 export function createSensorCard(
     sensor: SensorReadings,
-    index: AnalysisIndex | null
+    index: AnalysisIndex | null,
+    diagnosticsExpanded = false
 ): HTMLElement {
 
     const card = document.createElement("section");
@@ -409,6 +424,37 @@ export function createSensorCard(
     }
 
     card.appendChild(measurements);
+
+
+    // Reception reliability provides the primary
+    // graphical summary of backend reception analytics.
+
+    const receptionSummary = createReceptionSummary(
+        sensor.sensor_id,
+        index
+    );
+
+    if (receptionSummary !== null) {
+
+        card.appendChild(receptionSummary);
+    }
+
+
+    // Detailed reception statistics are independently
+    // expandable. The caller supplies the previously
+    // established presentation preference.
+
+    const receptionDiagnostics =
+        createReceptionDiagnostics(
+            sensor.sensor_id,
+            index,
+            diagnosticsExpanded
+        );
+
+    if (receptionDiagnostics !== null) {
+
+        card.appendChild(receptionDiagnostics);
+    }
 
     return card;
 }
