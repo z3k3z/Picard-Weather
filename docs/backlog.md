@@ -1,6 +1,6 @@
 # Picard Weather - Engineering Backlog
 
-Last updated: December 14, 2026.
+Last updated: December 16, 2026.
 
 ## Milestone Status
 
@@ -14,11 +14,11 @@ Last updated: December 14, 2026.
 | M03C | Capture and replay | Pending |
 | M04A | Data characterization | In progress |
 | M04B | Measurement consumer and persistence | Pending |
-| M05-POC | Latest readings web application | v0.2.0 deployed |
+| M05-POC | Latest readings web application | v0.3.0 deployed |
 | M05 | Formal web application engineering | Pending |
 | M06 | Containerization and deployment | Pending |
 | M07 | Additional sensor integration | Partially complete |
-| M08 | Historical data and analytics | Deferred |
+| M08 | Historical data and analytics | Backend analytics POC operational; formal archive and history API pending |
 | M09 | Operational hardening | Pending |
 
 ## RF Reception Reliability
@@ -26,7 +26,7 @@ Last updated: December 14, 2026.
 Status: Observation period.
 
 - Characterize WS04 transmission reception over extended periods.
-- Measure expected versus received transmission bursts.
+- Observe operational expected versus received transmission burst metrics (10 min and 24h); extend characterization over longer periods.
 - Evaluate observation gap distributions.
 - Characterize RSSI, SNR and background noise.
 - Compare reception performance under varying conditions.
@@ -84,22 +84,71 @@ basic meteorological coverage.
 Additional sensor purchases require frequency, decoder
 and hardware compatibility verification.
 
-## Measurement Trend Classification
+## Backend Analytics POC
 
-Status: Observation period.
+Status: v0.3.0 deployed December 16, 2026; observation period.
 
-- Empirical tuning of provisional classification parameters.
-- Observation history persistence across browser sessions.
-- Independent observation age refresh timer.
-- Trend invalidation during API outages.
-- Android-friendly classification descriptions.
-- Circular wind direction analysis.
-- Rainfall rate and variability analysis.
-- Automated observation-history tests.
-- Continuous backend trend analysis, if warranted.
+A01–A04 and A05b–A09 completed: historical retrieval, analytical contracts,
+scalar extrema, trend classification, reception analysis, deterministic tests,
+performance characterization, periodic cached execution and API publication.
+A10.1–A10.9 completed: frontend contracts, retrieval, indexing, independent
+polling, trends, sensor cards, extrema and reception diagnostics. A11 browser
+analytics removal achieved by controlled merge. A12 consolidation, regression
+and deployment acceptance completed; release documentation and tagging follow.
+427 backend tests passed. A10.12 integrated acceptance limited to deployment.
 
-Frontend trend classifications are experimental presentation
-aids and are not authoritative operational event triggers.
+- Empirically tune provisional backend trend parameters.
+- Characterize long-term reception, gap distributions, RSSI/SNR and noise.
+- Circular wind direction analytics remain deferred.
+- A05 cumulative rainfall counter analysis deferred; experimental module is
+  not operational. Future design must address resets, rollover, gaps, baseline
+  uncertainty, rate and rolling/day totals. Raw counter remains latest-only.
+- Consolidate benchmark configuration with the analytical orchestrator.
+- Improve trend descriptions for touch devices.
+
+Browser-local trend history, cross-session browser history persistence for
+classification, and browser numerical classifier tests are superseded by
+backend historical analysis. Classification is experimental and not an
+authoritative event trigger.
+
+## Frontend Freshness and Presentation
+
+Status: A10.10 deferred by explicit decision; accepted POC limitations.
+
+- Known defect: observation age can freeze during complete API outages.
+- Independent one-second age presentation timer; no network requests or full
+  card redraws from timer.
+- Environmental and battery observation freshness, analytical snapshot age,
+  separate API communication age/status, retained-data indication and recovery.
+- Preserve measurement values and backend analytical statuses independently of
+  presentation freshness. Use observation timestamps, snapshot evaluation time,
+  and last successful communication time for their respective roles.
+- Provisional proposals (not approved requirements): observation/battery current
+  through 90 s, aging through 5 min, stale thereafter; analytics current through
+  150 s, aging through 5 min, stale thereafter. Missing/invalid/future timestamps
+  require explicit handling. Centralize policy and verify outage recovery.
+- Measurement change animations for temperature, humidity and rainfall; compare
+  rendered values, avoid initial/unchanged/age-only triggers, respect reduced motion.
+- Interactive sensor history views with selectable interval (to be designed),
+  timestamp/reading inspection, touch support and explicit gap semantics.
+  Exclude diagnostic control interactions from history navigation.
+- Targeted DOM updates, keyboard focus preservation, tooltip and battery
+  animation continuity.
+- A10.11 persistent automated frontend tests deferred; incremental verification
+  completed. Review poller callback error isolation and nested response validation.
+
+## Historical Data Engineering
+
+Status: Deferred formal design.
+
+- Independent ingestion/sanitization/normalization pipeline and working archive.
+- Separate historical archive; schema may differ from working archive.
+- Age-dependent resolution reduction preserving provenance, coverage, observed
+  extrema, counter accumulation/time uncertainty and reception statistics.
+- On-demand historical series API and query performance; maintain UTC semantics.
+- Distinguish sensor availability, RF reception and acquisition downtime.
+- Define retention, recovery, data quality and migration requirements before
+  committing to storage technology.
 
 ## Formal Application Engineering
 

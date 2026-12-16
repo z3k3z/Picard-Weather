@@ -23,7 +23,8 @@
 - RF protocol: AcuRite 5-in-1 (verified)
 - Decoder: rtl_433
 - Transmitted sensor identifier: 1534, channel B
-- Transmission interval: Approximately 18-19 seconds
+- Transmission interval: Approximately 18-19 seconds (18.75 s nominal for POC reception analytics)
+- Alternating payload types: individual temperature/humidity and rainfall/direction observations nominally every 37.5 seconds; wind speed and battery occur in both types.
 - Integration: Initial proof of concept
 
 ## Architectural Requirements
@@ -110,3 +111,16 @@ displayed through API schema 1.0.
 - Signal quality variation.
 - Per-sensor freshness and availability monitoring.
 - Confirmation of physical product model number.
+
+## Operational Reception Analytics (v0.3.0)
+
+Established December 16, 2026. Both WS02 and WS04 now expose expected and
+received transmission counts, reliability, mean interval, maximum gap and
+nominal interval over 10-minute and 24-hour windows. The POC groups redundant
+messages into bursts with a two-second threshold; expected counts use nominal
+cadence (WS02 18.75 s, WS04 16 s). Reliability may exceed 100% and is not
+a direct measure of RF-only loss. See the latest-readings README for semantics.
+
+The December 14 preliminary WS04 measurements above remain historical evidence,
+not a current reliability baseline. Long-term characterization and signal
+quality assessment remain outstanding.

@@ -1,8 +1,8 @@
 # Picard Weather - Latest Readings POC
 
-Application version: 0.2.0
+Application version: 0.3.0
 API schema version: 1.0
-Last validated: December 14, 2026
+Last validated: December 16, 2026
 
 ## Objective
 
@@ -20,8 +20,11 @@ formal Weather application architecture.
 - Individual measurement observation timestamps.
 - Relative observation age presentation.
 - Absolute observation timestamp tooltips.
-- Client-side rolling observation history.
-- Measurement variability and trend classification.
+- Backend historical observation retrieval and trend classification.
+- Observed 24-hour minima and maxima.
+- Reception reliability and detailed diagnostics over 10-minute and 24-hour windows.
+- Periodically published, cached analytical snapshots.
+- Sensor cards, battery status and independent diagnostic expansion preferences.
 - Automatic frontend refresh.
 - Desktop and Android browser access.
 - Persistent web service independent of SSH sessions.
@@ -47,7 +50,7 @@ Development:
 - Python virtual environment
 - Node.js 24 via NVM
 - npm
-- Native Node.js automated testing
+- pytest backend regression tests and incremental Node/browser frontend verification
 
 Deployment:
 - Native systemd service
@@ -66,6 +69,31 @@ Acquisition, measurement retrieval, API delivery and browser
 presentation remain separate responsibilities.
 
 The web application does not control the RF receiver.
+
+```text
+RF acquisition -> UTC JSONL raw archive (append-only)
+                     |                     |
+                     v                     v
+                Latest readings      Historical providers
+                     |                     |
+                     |              Analytical orchestrator
+                     |                     |
+                     |              Periodic service -> atomic cache
+                     |                     |
+                     v                     v
+                Latest API           Analysis and status APIs
+                     |                     |
+                     +----------+----------+
+                                v
+                       Independent browser pollers
+                                |
+                       State, index, sensor cards
+```
+
+The analytics POC performs read-only retrieval from the raw archive.
+It does not establish a normalized working archive or a separate historical
+archive. Analysis is independent of browser activity. One process owns the
+periodic service and its in-memory snapshot cache.
 
 ## Registered Sensors
 
@@ -98,23 +126,45 @@ Measurements:
 
 ## Backend Components
 
-models.py
-    Generic, versioned data contracts.
+| Module | Responsibility |
+|---|---|
+| `models.py` | Generic latest-measurement contracts |
+| `sensors.py` | Registry, RF identity, field mappings and conversions |
+| `readings.py` | Latest observation retrieval |
+| `observations.py`, `jsonl_provider.py` | Historical observation contracts and JSONL retrieval |
+| `analysis_models.py` | Analytical queries, results and status contracts |
+| `scalar_analysis.py`, `trend_analysis.py` | Observed extrema and trend classification |
+| `reception_provider.py`, `reception_analysis.py` | Burst grouping and reception statistics |
+| `analysis_config.py` | Configured targets, cadence and reporting windows |
+| `analysis_orchestrator.py` | Execute configured analyses at a common evaluation boundary |
+| `analysis_cache.py`, `analysis_service.py` | Immutable snapshots, atomic publication and periodic execution |
+| `analysis_api_models.py`, `analysis_api_mapper.py`, `analysis_api.py` | Public contracts, mapping and HTTP delivery |
+| `main.py` | FastAPI lifecycle, routes and static frontend |
+| `counter_analysis.py` | Deferred experimental cumulative counter analysis; not executed operationally |
+| `benchmark_analytics.py`, `benchmark_analysis_service.py`, `benchmark_analysis_api.py` | POC performance measurement utilities |
 
-sensors.py
-    Declarative sensor registry, RF identification criteria,
-    measurement mappings and unit conversions.
+Historical queries use timezone-aware UTC half-open intervals `[start, end)`.
+Raw filenames are UTC dates; timezone-naive raw timestamps are interpreted as
+UTC. Malformed records and invalid values are skipped. Duplicate observations
+for a sensor, measurement and timestamp resolve to the last valid value.
+The provider supports optional baseline retrieval. Raw records are not modified.
 
-readings.py
-    Registry-driven retrieval of the latest observation
-    for each configured measurement.
+Scalar extrema operate on finite numeric observations, exclude booleans,
+reject mixed units, and resolve ties to the earliest observation. A single
+valid observation is sufficient. Extrema are observed values, not guaranteed
+physical extrema during gaps in reception.
 
-main.py
-    FastAPI application, API endpoint and static frontend
-    serving.
+The periodic service runs immediately at startup and waits 60 seconds after
+completion before its next execution (configurable through
+`WEATHER_ANALYSIS_REFRESH_SECONDS`). Execution does not overlap. All 39 results
+share one evaluation boundary. Publication is atomic; failure retains the
+previous successful snapshot. Generation numbers are process-local and reset
+on restart. The status and snapshot interfaces are independently synchronized;
+a brief mismatch between them is possible. Single-worker deployment is assumed.
 
-Adding another compatible sensor should require only a
-sensor registry entry.
+Adding sensors requires registry configuration and review of analytical targets,
+reception cadence and frontend presentation mappings; it is not yet fully
+configuration-driven.
 
 ## API Contract
 
@@ -151,37 +201,69 @@ version.
 
 Application and schema versions are independent.
 
+### Analytical snapshot
+
+`GET /api/weather/analysis` returns schema version 1.0, generation,
+`evaluation_time`, `generated_at` and sensors with `sensor_id`, `sensor_name`
+and `analyses[]`. Each result includes `measurement_id`, `analysis_id`, `value`,
+`unit`, `status`, `window_seconds`, `window_start`, `window_end`, `calculated_at`,
+`observation_count`, `first_observed_at`, `last_observed_at` and
+`result_observed_at`. The last three timestamps are nullable. Values may be
+null; status is independent of value. Statuses are `valid`, `insufficient_data`,
+`stale_data`, `not_applicable` and `invalid_data`.
+
+HTTP 503 indicates no snapshot has yet been published. A retained snapshot can
+still be returned with HTTP 200 following an execution failure. Its evaluation
+time is authoritative for snapshot age.
+
+`GET /api/weather/analysis/status` returns schema version, running and refresh
+state, refresh interval, attempt/success/failure/consecutive failure counters,
+last attempt/success/failure timestamps, current generation/evaluation/generated
+timestamps and last execution duration. Unavailable timestamps and generation
+metadata can be null. Status is available even before the first snapshot.
+Both analytical endpoints use `Cache-Control: no-store`.
+
+| Analytical coverage | WS02 | WS04 | Total |
+|---|---:|---:|---:|
+| Observed 24-hour minimum and maximum | 6 | 4 | 10 |
+| Trend classification | 3 | 2 | 5 |
+| Reception statistics (six per window, two windows) | 12 | 12 | 24 |
+| Total | 21 | 18 | 39 |
+
+Temperature and humidity are analyzed for both sensors; wind speed for WS02.
+Wind direction, battery status and cumulative rain counter remain latest-only.
+
 ## Frontend Components
 
-src/models.ts
-    TypeScript data contracts.
+| Module(s) under `src/` | Responsibility |
+|---|---|
+| `models.ts`, `analysis-models.ts` | Latest and analytical contracts |
+| `api.ts`, `analysis-api.ts` | Independent API clients and schema checks |
+| `analysis-index.ts` | Lookup by sensor, measurement, analysis and window |
+| `poller.ts`, `app-state.ts` | Fixed-delay polling, timeouts and retained last-good state |
+| `analysis-presentation.ts` | Explicit supported analytical targets and windows |
+| `main.ts`, `sensor-card.ts` | Presentation orchestration and card construction |
+| `formatters.ts`, `extrema-formatters.ts` | Display values, units, ages and extrema |
+| `trend-indicators.ts`, `battery-indicator.ts` | SVG indicators and status presentation |
+| `reception-formatters.ts`, `reception-summary.ts`, `reception-diagnostics.ts` | Reception values, reliability meters and expandable diagnostics |
+| `presentation-state.ts` | Page-local diagnostic expansion preferences |
+| `style.css` | Responsive presentation |
 
-src/api.ts
-    API retrieval and schema compatibility checking.
+Latest readings poll every 15 seconds; analytics every 60 seconds. Requests
+have a five-second timeout and do not overlap within each poller. Last accepted
+data is retained on retrieval failure. Initial analytical unavailability is
+explicitly represented. A lower generation after a server restart is accepted.
+No browser numerical trend or historical analytics remain. The frontend contains
+explicit sensor-specific analytical presentation mappings for the POC.
 
-src/main.ts
-    Generic sensor and measurement rendering, refresh
-    orchestration and trend integration.
-
-src/formatters.ts
-    Measurement labels, display units, numeric formatting
-    and relative observation age.
-
-src/history.ts
-    Rolling, per-sensor and per-measurement observation
-    history.
-
-src/trends.ts
-    Measurement-specific classification configuration
-    and numerical trend classification.
-
-src/trend-indicators.ts
-    SVG representations of trend classifications.
-
-src/style.css
-    Presentation styling.
-
-The frontend has no dependencies on specific sensor IDs.
+Cards display measurement values, units, observation ages, applicable 24-hour
+extrema and trends; battery state is in the header. Low battery flashes red
+(with reduced-motion accommodation); unavailable battery state uses a question
+mark. Reception summaries show both windows and diagnostics expose five other
+statistics per window. The meter is capped at 100% visually, but the numeric
+reliability is not capped. Expansion preferences survive successful refreshes
+and failures independently for each sensor, but reset on page reload.
+The browser does not routinely poll the analytical status endpoint.
 
 ## Observation Age
 
@@ -201,24 +283,34 @@ through a desktop browser tooltip.
 
 Invalid and future timestamps are handled explicitly.
 
-Observation age updates during the existing refresh cycle.
+Observation age updates during successful card reconstruction. During a complete
+API outage, the displayed age can freeze; an independent age timer is deferred.
 
-## Observation History
+## Historical Retrieval and Reception Analytics
 
-History is maintained in browser memory.
+Browser-local observation history was removed in v0.3.0. Historical analysis
+now uses the raw archive through backend providers. No public historical series
+endpoint or interactive history chart is implemented.
 
-- Maximum retention: 30 minutes.
-- Maximum observations per measurement: 120.
-- Duplicate observation timestamps are ignored.
-- Out-of-order observations are ignored.
-- Expired observations are removed.
-- Non-numeric values are excluded.
-- History is isolated by sensor and measurement ID.
+Reception events group decoded messages for a sensor into bursts anchored to
+the first message, using a two-second grouping threshold. Query margins support
+grouping across reporting and UTC day boundaries. Nominal cadence is 18.75 s
+for WS02 and 16 s for WS04. WS02 alternates payload types; individual temperature
+or rain observations need not arrive at every transmission.
 
-Repeated retrieval of the same observation does not
-constitute a new observation.
+For each sensor and 600- and 86400-second reporting window:
 
-History is reset when the browser page is reloaded.
+- Expected transmission count = window duration / nominal cadence (fractional allowed).
+- Received transmission count = grouped events, not decoded message count.
+- Reception reliability = received / expected × 100%; may exceed 100%.
+- Mean reception interval = mean of gaps between consecutive received events.
+- Maximum reception gap = longest such gap; ties resolve to earliest, with the result timestamp at the terminating event.
+- Expected transmission interval = configured nominal cadence.
+
+Zero received events is valid if retrieval succeeded. Mean and maximum intervals
+require at least two events and exclude leading/trailing gaps at window edges.
+Reception statistics do not distinguish RF loss from acquisition downtime.
+RSSI, SNR and long-term reception characterization remain deferred.
 
 ## Trend Classification
 
@@ -230,8 +322,9 @@ The following classifications are supported:
 - Transitioning upward
 - Transitioning downward
 - Variable
-- Insufficient data
-- Not applicable
+
+The six classifications are values; insufficient data, stale data, invalid data
+and not applicable are separate analytical statuses.
 
 Classification evaluates:
 
@@ -282,7 +375,7 @@ development backend on port 8086.
 From the backend directory:
 
     ~/Picard/weather/.venv/bin/python -m uvicorn main:app \
-        --host 192.168.10.180 --port 8086 --reload
+        --host 192.168.10.180 --port 8086
 
 A compiled frontend/dist directory must exist because
 the backend mounts that directory during initialization.
@@ -309,17 +402,47 @@ Development API:
 
 ## Automated Validation
 
-From the frontend directory:
+From `backend/`:
 
-    npx tsc --noEmit
-    node --test tests/trends.test.ts
+```bash
+~/Picard/weather/.venv/bin/python -m pytest tests -q
+~/Picard/weather/.venv/bin/python -m pip check
+```
 
-As of version 0.2.0, all 12 classifier tests passed.
+From `frontend/`:
 
-Tests cover the six principal classifications,
-insufficient observations, insufficient observation span,
-stale data, unsupported measurements, unsupported units
-and wind speed tolerance.
+```bash
+npx --no-install tsc --noEmit
+```
+
+Consolidated release validation on December 16: **427 backend tests passed in
+2.20 seconds**, no warnings reported; dependency consistency and TypeScript
+compilation passed. Tests cover retrieval, analytical contracts, algorithms,
+configuration, orchestration, cache, periodic service, API mapping, routes and
+application lifecycle. Incremental Node and browser checks covered frontend
+formatting, indexing, polling, indicators, cards, responsiveness, all 24
+reception results and recovery. Production browser acceptance passed.
+The former `tests/trends.test.ts` was removed with browser trend calculation.
+A persistent automated frontend suite remains deferred; `npm test` is not a
+functional test entry point.
+
+### Performance evidence
+
+| Test | Observed result |
+|---|---|
+| Historical retrieval and 39 analyses, five iterations | Mean 238.41 ms; max 243.38 ms; peak RSS 19.32 MiB |
+| Retrieval share | 90.8% of execution time; two archive scans |
+| Periodic service, 600 s | 10/10 successful; mean 240.766 ms; peak RSS 21.38 MiB; 0.560% of one CPU core including monitoring |
+| API mapping / serialization | 0.259 / 0.179 ms; snapshot ~15.95 kB |
+| Loopback API sustained P95 latest / analysis / status | 10.966 / 5.987 / 4.656 ms |
+| Production initial sample | 3/3 successful; latest execution 352.75 ms; systemd memory 40.1M (peak 41.7M) |
+| Production frontend build | 103 ms; JS 21.40 kB (gzip 6.49); CSS 5.56 kB (gzip 1.54) |
+
+Benchmarks reflect the POC dataset and hardware, not performance guarantees.
+The API benchmark did not capture an active analytical refresh sample, so overlap
+latency is not characterized conclusively. The original benchmark configuration
+should eventually be reconciled with the orchestrator. Production timing is a
+single initial sample, not evidence of a regression.
 
 ## Persistent Deployment
 
@@ -353,13 +476,14 @@ Swagger documentation:
 
 ### Deployment Procedure
 
-Validate and commit the intended release to trunk.
+Validate and commit the intended release to `POC_Latest_Readings`.
+Record the source revision and back up the active compiled distribution and
+service definition outside the repository before switching versions.
 
 From the frontend directory:
 
     nvm use
     npx tsc --noEmit
-    node --test tests/trends.test.ts
     npm run build -- --outDir dist-next
 
 Verify the staged build before stopping the persistent
@@ -371,14 +495,46 @@ Stop the persistent web service:
 
     sudo systemctl stop weather-web-poc
 
-Preserve the current dist directory under an available
-backup name and rename dist-next to dist.
+Preserve any existing dist-previous directory under a unique backup name.
+Rename dist to dist-previous and dist-next to dist while the web service is
+stopped. Verify the staged build and keep the previous source revision reachable.
 
 Start the persistent web service:
 
     sudo systemctl start weather-web-poc
 
-Verify service health and desktop/Android access.
+Verify service health, OpenAPI application version, all three API endpoints,
+39 analytical results, advancing generations, static assets and browser access.
+Verify that raw acquisition remains active.
+
+### v0.3.0 deployment record
+
+- Deployed December 16, 2026 at 12:00 EST; operational acceptance passed.
+- Implementation merge: `eced23974b4705fe0fc025dccd20165cf81ae628`.
+- Parents: `9093dbb` (v0.2.0 POC) and `d53ec5c` (Backend_Analytics).
+- Controlled two-parent merge retained POC documentation and ignore exclusions,
+  selected backend/frontend implementation from Backend_Analytics and removed
+  obsolete browser analytics files. 56 changed files; 19,248 insertions and
+  679 deletions. No service configuration change.
+- Active distribution: `frontend/dist`; previous: `frontend/dist-previous`.
+- External backup: `~/picard-deployment-backups/POC_v0.2.0/`, containing dist,
+  source-commit.txt and weather-web-poc.service.txt.
+- Local source rollback refs: `rollback/POC_v0.2.0` and
+  `rollback/Backend_Analytics_premerge`.
+
+### Rollback procedure (manual)
+
+Stop the web service and any development servers. Preserve the failed release
+source and distribution; ensure the working tree is clean. Check out the
+previous source using `git switch --detach rollback/POC_v0.2.0` (does not
+rewrite the consolidated branch). Restore the verified v0.2.0 distribution from
+the external backup, preserving the current dist under a unique backup name.
+Check dependency compatibility and restore the service definition only if it
+has changed. Start the web service, verify OpenAPI version 0.2.0, latest API,
+assets and browser operation. Leave acquisition running. To redeploy, return
+to the accepted release revision and restore or rebuild its matching frontend.
+This rollback procedure has not been executed end-to-end; source and frontend
+backup equivalence were verified.
 
 The production RF acquisition service does not require
 a restart.
@@ -406,24 +562,33 @@ a restart.
 - No comprehensive runtime frontend response validation.
 - No authentication or authorization.
 - No historical API endpoint.
-- Browser-local trend history.
-- Potentially different classifications across clients.
-- Browser background throttling may affect observation history.
-- Observation ages and trend indicators remain unchanged
-  during unsuccessful API refreshes.
+- Observation ages can freeze during complete API outages.
+- Retained analytical information lacks explicit snapshot freshness styling.
+- Battery observation freshness and independent age timer are deferred.
+- Card reconstruction may interrupt keyboard focus, tooltips and animation phases.
+- Browser background throttling may delay polling.
+- No public historical series endpoint, rainfall counter analysis or interactive history view.
+- Single-process in-memory cache; raw retrieval cost grows with archive workload.
 - Limited trend description accessibility on touch devices.
 - No formal production application architecture.
 
 A previous frontend build alone is insufficient for a
 complete application rollback.
 
+## Dependency Baseline
+
+Validated environment: Python 3.13.5, FastAPI 0.168.0, Pydantic 2.14.4,
+Uvicorn 0.56.0, Starlette 1.10.0, pytest 9.2.0, HTTPX 0.29.0 and HTTPX2 2.18.1;
+Node.js 24.24.0, npm 11.21.3, Vite 8.4.2. TypeScript declared as ^7.0.2 in
+package.json; exact installed version not supplied. Use `npm ci` with the
+existing lockfile. See `python-environment-v0.3.0.txt` for the observed shared
+Python environment, not a minimal production requirements manifest.
+
 ## Disposition
 
-Version 0.2.0 has been validated and deployed.
-
-The POC is parked pending further observation and formal
-application engineering.
-
-Future development will follow the broader Picard platform
-direction, including independently deployed, containerized
-application features.
+Version 0.3.0 has been validated and deployed. The backend analytics POC is
+parked pending further observation and formal engineering. Freshness and failure
+presentation enhancements were explicitly deferred for this release, along with
+rainfall analytics and comprehensive automated frontend testing. See the
+engineering backlog for remaining work. Future development follows the broader
+Picard platform direction, including independently deployed containerized features.
