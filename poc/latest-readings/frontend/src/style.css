@@ -95,3 +95,57 @@ th,
 td {
     overflow-wrap: anywhere;
 }
+
+#analysis-status {
+    color: #666;
+    font-size: 0.85rem;
+}
+
+/*
+ * Backend-generated analytical trend indicators.
+ *
+ * Established dimensions and neutral styling are
+ * retained from the previous frontend analytics POC.
+ */
+
+.trend-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    color: #555;
+    flex-shrink: 0;
+}
+
+.trend-indicator svg {
+    width: 24px;
+    height: 18px;
+}
+
+.trend-insufficient_data,
+.trend-unavailable {
+    opacity: 0.4;
+}
+
+.trend-stale_data {
+    color: #926000;
+}
+
+.trend-invalid_data {
+    color: #a33;
+}
+
+/*
+ * Measurement values and associated analytical indicators.
+ *
+ * Inline flex layout maintains alignment between the
+ * measurement value and its trend indicator while allowing
+ * wrapping on narrow displays.
+ */
+
+.measurement-value {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
