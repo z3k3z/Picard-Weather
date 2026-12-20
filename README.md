@@ -1,35 +1,83 @@
-cat > weather/README.md <<'EOF'
 # Picard Weather
 
-Local RF weather sensor collection, processing, storage,
-and web-based visualization.
+A locally hosted weather information system for RF sensor acquisition,
+historical data management, analytics and web-based visualization.
 
-## Objectives
+## Current Capabilities
 
-- Receive RF transmissions from existing weather sensors.
-- Support multiple sensor manufacturers and protocols.
-- Collect and retain timestamped weather measurements.
-- Provide current conditions and historical data through
-  a locally hosted web interface.
-- Operate independently of external cloud services.
+The v0.3.0 proof of concept provides:
+
+- Continuous RF reception and decoded message collection using rtl_433.
+- Persistent, timestamped JSONL source records.
+- Multiple weather sensor integration.
+- Latest measurement retrieval through a versioned API.
+- Backend historical analysis and periodic analytical snapshots.
+- Observed extrema and experimental trend classification.
+- RF reception reliability and diagnostics.
+- Responsive web presentation for desktop and mobile browsers.
+
+## Technology
+
+- Debian Linux
+- RTL-SDR and rtl_433
+- Python and FastAPI
+- TypeScript and Vite
+- pytest
+- Git
+
+## Architectural Direction
+
+Picard Weather is intended to operate independently of external
+cloud services for local acquisition, analytics and presentation.
+
+Future development includes distributed RF acquisition, normalized
+data ingestion, historical archives, interactive history views,
+external forecasts, weather radar and notification integration.
+
+See [Architectural Direction](docs/architecture.md) and
+[Engineering Backlog](docs/backlog.md).
 
 ## Development
 
-- VS Code Remote SSH from Godzilla to Picard.
-- Python with a project-local virtual environment.
-- Git source control within the Picard repository.
-- Independent development and production environments.
-- Recorded RF and decoded message replay for offline testing.
+- Independent Git repository.
+- Repository-local Python virtual environment.
+- VS Code Remote SSH or equivalent development environment.
+- Recorded message replay for development without RF hardware access.
+- Explicit development and production separation.
+- Independent verification before deployment.
+
+See [Development](docs/development.md) for existing development guidance.
 
 ## Hardware
 
-- Nooelec NESDR SMArt v5 USB SDR receiver.
-- Exclusive RF hardware ownership between development
-  and production.
+Validated RF receiver:
 
-## Deployment
+- Nooelec NESDR SMArt v5 USB SDR.
 
-Production artifacts are deployed outside the development
-repository. Production services operate independently
-of the development working tree.
-EOF
+Validated sensor families:
+
+- AcuRite Iris / 5-in-1.
+- AcuRite Tower temperature and humidity sensors.
+
+Distributed acquisition using a Dell Wyse 3040 is planned.
+
+## Deployment Status
+
+Continuous acquisition is operational as a native systemd service.
+
+The v0.3.0 web POC remains an interim native deployment.
+Independent versioned application artifacts, containerization,
+automated deployment and rollback remain future engineering work.
+
+## Project History
+
+Picard Weather originated as a subproject of the Picard repository:
+
+https://github.com/z3k3z/Picard
+
+The standalone repository preserves the relevant historical commits,
+development branches, integration merges and v0.3.0 release tag.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

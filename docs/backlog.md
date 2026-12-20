@@ -1,6 +1,6 @@
 # Picard Weather - Engineering Backlog
 
-Last updated: December 16, 2026.
+Last updated: December 19, 2026.
 
 ## Milestone Status
 
@@ -32,35 +32,34 @@ Status: Observation period.
 - Compare reception performance under varying conditions.
 - Establish per-sensor availability and freshness metrics.
 
-## Remote RF Receiver Deployment
+## Distributed RF Acquisition
 
-Status: Deferred.
+Status: Hardware ordered; implementation pending.
 
-Objective:
-Decouple the physical location of the SDR receiver and antenna
-from Picard to optimize RF reception.
+Selected hardware: Dell Wyse 3040, Intel Atom x5-Z8350,
+2 GB RAM, 16 GB internal flash and integrated Wi-Fi.
 
-Requirements:
+A dedicated Linux acquisition node replaces the earlier
+USB-over-IP bridge approach as the selected direction.
 
-- Commercially available appliance.
-- Avoid custom hardware builds.
-- Wi-Fi connectivity.
-- Ethernet and PoE desirable.
-- Compatibility with existing RTL-SDR receiver.
-- Compatibility with Debian and rtl_433.
-- Automatic recovery following network or power interruptions.
-- No cloud dependency or recurring subscription.
-- Target purchase price: $50-75.
+| ID | Work item |
+|---|---|
+| RF01 | Hardware inspection and Debian installation |
+| RF02 | Wi-Fi, SSH and unattended power recovery |
+| RF03 | External USB acquisition storage |
+| RF04 | SDR and rtl_433 validation |
+| RF05 | Reception characterization and placement |
+| RF06 | Persistent acquisition buffer design |
+| RF07 | Acquisition retrieval API |
+| RF08 | Central ingestion and delivery acknowledgment |
+| RF09 | Interruption recovery and duplicate handling |
+| RF10 | Migration from Picard-local RF acquisition |
 
-Candidate technologies:
+Acquisition must remain independent of central server
+availability and temporary network interruptions.
 
-- Native rtl_tcp appliance: preferred architecture.
-- VirtualHere CloudHub: promising alternative.
-- USB-over-IP bridge: compatibility verification required.
-- SMLIGHT SLZB-U2L: SDR compatibility unverified.
-- Silex DS-700AC: cost prohibitive.
-
-No suitable turnkey product has been confirmed.
+Earlier rtl_tcp and USB-over-IP alternatives are superseded
+for this implementation, but may be reconsidered if warranted.
 
 ## Additional Environmental Measurements
 
@@ -94,7 +93,7 @@ performance characterization, periodic cached execution and API publication.
 A10.1–A10.9 completed: frontend contracts, retrieval, indexing, independent
 polling, trends, sensor cards, extrema and reception diagnostics. A11 browser
 analytics removal achieved by controlled merge. A12 consolidation, regression
-and deployment acceptance completed; release documentation and tagging follow.
+and deployment acceptance completed; release documentation and tagging completed.
 427 backend tests passed. A10.12 integrated acceptance limited to deployment.
 
 - Empirically tune provisional backend trend parameters.
@@ -181,3 +180,30 @@ The Weather application is a prospective consumer of:
 
 These are platform-level workstreams rather than
 Weather-specific implementations.
+
+
+## External Weather Information
+
+Status: Deferred.
+
+| ID | Work item |
+|---|---|
+| WX01 | External weather provider evaluation |
+| WX02 | NWS forecast acquisition and caching POC |
+| WX03 | Forecast contracts and provenance |
+| WX04 | Hourly and multi-day forecast presentation |
+| WX05 | External weather station integration |
+| WX06 | Interactive radar display POC |
+| WX07 | Animated and historical radar |
+| WX08 | NWS weather alert integration |
+| WX09 | Forecast-driven notification rules |
+| WX10 | Historical forecast accuracy analysis |
+
+Potential providers include the National Weather Service,
+Open-Meteo and Iowa Environmental Mesonet.
+
+External observations and model predictions must remain
+distinguishable from locally measured sensor observations.
+
+Provider selection, data contracts and presentation design
+remain pending.
