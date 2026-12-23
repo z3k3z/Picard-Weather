@@ -73,6 +73,7 @@ const LABELS: Readonly<Record<string, string>> = {
     wind_speed: "Wind speed",
     wind_direction: "Wind direction",
     rain_counter: "Rain counter",
+    rainfall_today: "Rainfall Today",
     battery_ok: "Battery"
 };
 
@@ -295,6 +296,7 @@ export function formatMeasurement(
                 break;
 
             case "rain_counter":
+            case "rainfall_today":
 
                 return {
                     value: value.toFixed(2),
