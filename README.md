@@ -5,7 +5,7 @@ historical data management, analytics and web-based visualization.
 
 ## Current Capabilities
 
-The v0.4.0 proof of concept provides:
+The v0.5.0 proof of concept provides:
 
 - Continuous RF reception and decoded message collection using rtl_433.
 - Persistent, timestamped JSONL source records.
@@ -87,11 +87,11 @@ Distributed acquisition using a Dell Wyse 3040 is planned.
 
 Continuous acquisition is operational as a native systemd service.
 
-The v0.4.0 web POC remains an interim native deployment.
+The v5.0 web POC remains an interim native deployment.
 Independent versioned application artifacts, containerization,
 automated deployment and rollback remain future engineering work.
 
-The active web application release is v0.4.0,
+The active web application release is v0.5.0,
 deployed December 23, 2026.
 
 Production executes from an independent, version-specific

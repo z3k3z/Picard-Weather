@@ -688,3 +688,35 @@ restarting the web service.
 
 See ../../docs/historical-lookback.md for detailed
 historical subsystem documentation.
+
+### v0.5.0 deployment record
+
+Deployed December 23, 2026.
+
+Enhancements:
+
+- Daily rainfall accumulation since local midnight.
+- Generic thread-safe read-through value cache.
+- Sensor-specific daily rainfall baselines.
+- Eight-hour historical rainfall scatter plot.
+- Synchronized cursor across three historical plots.
+
+Verification:
+
+- 561 backend regression tests passed.
+- 30 frontend regression tests passed.
+- Independent release candidate acceptance passed.
+- Production acceptance passed.
+
+Operational installation:
+
+    ~/picard-weather-releases/v0.5.0/
+
+Service override:
+
+    90-release-v0.5.0.conf
+
+The v0.4.0 installation and corresponding service
+override remain available for immediate rollback.
+
+Continuous RF acquisition remained uninterrupted.
