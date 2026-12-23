@@ -13,6 +13,7 @@ Responsibilities
 - Retrieve normalized observations.
 - Invoke temporal aggregation.
 - Map aggregate results to public API contracts.
+- Derive supported calendar-day rainfall observations.
 
 Semantics
 ---------
@@ -29,6 +30,17 @@ Missing intervals remain explicitly represented.
 
 Historical retrieval executes only in response to a request.
 No periodic computation or historical cache is maintained.
+
+Rainfall accumulation series are established for sensors
+providing normalized cumulative rainfall counters.
+
+Daily rainfall observations are derived using the applicable
+previous-calendar-day baseline before temporal aggregation.
+
+All historical series use arithmetic mean aggregation.
+
+Historical rainfall interval values represent mean daily
+accumulation, not rainfall occurring during the interval.
 
 Constraints
 -----------
@@ -72,6 +84,12 @@ from history_api_models import (
     HistoricalSeries,
 )
 
+from daily_rainfall import (
+    SOURCE_MEASUREMENT_ID,
+    DERIVED_MEASUREMENT_ID,
+    RAINFALL_UNIT,
+    retrieve_daily_rainfall,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -147,6 +165,20 @@ def create_history_router(
                 in SUPPORTED_MEASUREMENTS
         )
 
+        rainfall_definitions = tuple(
+            SeriesDefinition(
+                sensor_id=sensor.sensor_id,
+                measurement_id=DERIVED_MEASUREMENT_ID,
+                unit=RAINFALL_UNIT,
+            )
+            for sensor in SENSOR_REGISTRY
+            if any(
+                measurement.measurement_id
+                    == SOURCE_MEASUREMENT_ID
+                for measurement in sensor.measurements
+            )
+        )
+
         sensor_names = {
             sensor.sensor_id: sensor.sensor_name
             for sensor in SENSOR_REGISTRY
@@ -163,7 +195,25 @@ def create_history_router(
         )
 
         try:
+
             observations = provider.retrieve(query)
+
+            if rainfall_definitions:
+
+                rainfall_observations = retrieve_daily_rainfall(
+                    provider,
+                    window.start,
+                    window.end,
+                    sensor_ids=frozenset(
+                        definition.sensor_id
+                        for definition in rainfall_definitions
+                    ),
+                )
+
+                observations = [
+                    *observations,
+                    *rainfall_observations,
+                ]
         except OSError as error:
             LOGGER.exception(
                 "Historical observation retrieval failed"
@@ -175,7 +225,7 @@ def create_history_router(
 
         aggregated = aggregate_observations(
             observations,
-            definitions,
+            definitions + rainfall_definitions,
             window,
         )
 

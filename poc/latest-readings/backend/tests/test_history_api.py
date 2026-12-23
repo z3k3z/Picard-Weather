@@ -48,17 +48,29 @@ class FakeProvider:
         if self.error is not None:
             raise self.error
 
-        return self.observations
+        return [
+            item
+            for item in self.observations
+            if query.start <= item.observed_at < query.end
+            and (
+                query.sensor_ids is None
+                or item.sensor_id in query.sensor_ids
+            )
+            and (
+                query.measurement_ids is None
+                or item.measurement_id in query.measurement_ids
+            )
+        ]
 
 
-def make_client(provider):
+def make_client(provider, now=NOW):
 
     app = FastAPI()
 
     app.include_router(
         create_history_router(
             provider,
-            clock=lambda: NOW,
+            clock=lambda: now,
         )
     )
 
@@ -107,7 +119,7 @@ def test_default_eight_hour_window():
     assert data["schema_version"] == "1.0"
     assert data["interval_seconds"] == 60
     assert data["interval_count"] == 480
-    assert len(data["series"]) == 4
+    assert len(data["series"]) == 5
 
     assert provider.queries[0].end == END
 
@@ -151,7 +163,7 @@ def test_observation_query_contract():
 
     assert response.status_code == 200
 
-    query, = provider.queries
+    query, rainfall_query = provider.queries
 
     assert query.start == START
     assert query.end == END
@@ -165,6 +177,23 @@ def test_observation_query_contract():
     })
 
     assert query.include_baseline is False
+
+    assert rainfall_query.start == datetime(
+        2026, 12, 19, 5, 0,
+        tzinfo=timezone.utc,
+    )
+
+    assert rainfall_query.end == END
+
+    assert rainfall_query.sensor_ids == frozenset({
+        "WS02"
+    })
+
+    assert rainfall_query.measurement_ids == frozenset({
+        "rain_counter"
+    })
+
+    assert rainfall_query.include_baseline is False
 
 
 def test_interval_serialization():
@@ -234,6 +263,7 @@ def test_multiple_measurement_series():
         ("WS02", "humidity"): 85,
         ("WS04", "temperature"): 70,
         ("WS04", "humidity"): 75,
+        ("WS02", "rainfall_today"): None,
     }
 
     for series in data["series"]:
@@ -243,9 +273,11 @@ def test_multiple_measurement_series():
             series["measurement_id"],
         )
 
+        expected_value = expected[identity]
+
         assert series["intervals"][0] == {
-            "value": expected[identity],
-            "count": 1,
+            "value": expected_value,
+            "count": 0 if expected_value is None else 1,
         }
 
 
@@ -345,7 +377,17 @@ def test_retrieval_is_on_demand():
     client.get("/api/weather/history")
     client.get("/api/weather/history")
 
-    assert len(provider.queries) == 2
+    assert len(provider.queries) == 4
+
+    assert [
+        query.measurement_ids
+        for query in provider.queries
+    ] == [
+        frozenset({"temperature", "humidity"}),
+        frozenset({"rain_counter"}),
+        frozenset({"temperature", "humidity"}),
+        frozenset({"rain_counter"}),
+    ]
 
 
 def test_openapi_registration():
@@ -457,3 +499,212 @@ def test_duplicate_series_rejected():
             empty_series(3),
             empty_series(3),
         ])
+
+def rain_observation(
+    observed_at,
+    value,
+    sensor="WS02",
+):
+
+    return Observation(
+        sensor_id=sensor,
+        measurement_id="rain_counter",
+        value=value,
+        unit="in",
+        observed_at=datetime.fromisoformat(
+            observed_at
+        ),
+    )
+
+
+def test_rainfall_series_serialization():
+
+    provider = FakeProvider([
+        rain_observation(
+            "2026-12-20T04:59:57Z",
+            12.54,
+        ),
+        rain_observation(
+            "2026-12-20T12:00:03Z",
+            12.60,
+        ),
+        rain_observation(
+            "2026-12-20T12:00:22Z",
+            12.61,
+        ),
+        rain_observation(
+            "2026-12-20T12:00:41Z",
+            12.63,
+        ),
+        rain_observation(
+            "2026-12-20T12:02:10Z",
+            12.65,
+        ),
+    ])
+
+    client = make_client(provider)
+
+    response = client.get(
+        "/api/weather/history?lookback_minutes=3"
+    )
+
+    assert response.status_code == 200
+
+    series = find_series(
+        response.json(),
+        "WS02",
+        "rainfall_today",
+    )
+
+    assert series["unit"] == "in"
+
+    intervals = series["intervals"]
+
+    assert intervals[0]["value"] == pytest.approx(
+        (0.06 + 0.07 + 0.09) / 3
+    )
+
+    assert intervals[0]["count"] == 3
+
+    assert intervals[1] == {
+        "value": None,
+        "count": 0,
+    }
+
+    assert intervals[2]["value"] == pytest.approx(0.11)
+
+    assert intervals[2]["count"] == 1
+
+
+def test_historical_rainfall_missing_baseline():
+
+    provider = FakeProvider([
+        rain_observation(
+            "2026-12-20T12:00:03Z",
+            12.60,
+        ),
+    ])
+
+    client = make_client(provider)
+
+    response = client.get(
+        "/api/weather/history?lookback_minutes=3"
+    )
+
+    assert response.status_code == 200
+
+    series = find_series(
+        response.json(),
+        "WS02",
+        "rainfall_today",
+    )
+
+    assert series["intervals"] == [
+        {"value": None, "count": 0},
+        {"value": None, "count": 0},
+        {"value": None, "count": 0},
+    ]
+
+
+def test_historical_rainfall_midnight_reset():
+
+    provider = FakeProvider([
+        rain_observation(
+            "2026-12-19T04:59:00Z",
+            12.00,
+        ),
+        rain_observation(
+            "2026-12-20T04:59:10Z",
+            12.80,
+        ),
+        rain_observation(
+            "2026-12-20T04:59:40Z",
+            12.81,
+        ),
+        rain_observation(
+            "2026-12-20T05:00:10Z",
+            12.81,
+        ),
+        rain_observation(
+            "2026-12-20T05:00:40Z",
+            12.83,
+        ),
+    ])
+
+    client = make_client(
+        provider,
+        now=datetime.fromisoformat(
+            "2026-12-20T05:02:47Z"
+        ),
+    )
+
+    response = client.get(
+        "/api/weather/history?lookback_minutes=3"
+    )
+
+    assert response.status_code == 200
+
+    series = find_series(
+        response.json(),
+        "WS02",
+        "rainfall_today",
+    )
+
+    intervals = series["intervals"]
+
+    assert intervals[0]["value"] == pytest.approx(
+        0.805
+    )
+
+    assert intervals[0]["count"] == 2
+
+    assert intervals[1]["value"] == pytest.approx(
+        0.01
+    )
+
+    assert intervals[1]["count"] == 2
+
+    assert intervals[2] == {
+        "value": None,
+        "count": 0,
+    }
+
+    assert provider.queries[1].start == datetime(
+        2026, 12, 18, 5, 0,
+        tzinfo=timezone.utc,
+    )
+
+
+def test_historical_rainfall_archive_failure():
+
+    class RainfallFailureProvider(FakeProvider):
+
+        def retrieve(self, query):
+
+            observations = super().retrieve(query)
+
+            if query.measurement_ids == frozenset({
+                "rain_counter"
+            }):
+
+                raise PermissionError(
+                    "Internal rainfall archive details"
+                )
+
+            return observations
+
+    provider = RainfallFailureProvider()
+
+    client = make_client(provider)
+
+    response = client.get(
+        "/api/weather/history?lookback_minutes=3"
+    )
+
+    assert response.status_code == 503
+
+    assert response.json() == {
+        "detail": "Historical observations unavailable"
+    }
+
+    assert len(provider.queries) == 2
