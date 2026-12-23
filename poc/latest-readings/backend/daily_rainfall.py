@@ -88,6 +88,9 @@ from observations import (
     ObservationQuery,
 )
 
+from dataclasses import dataclass
+from value_cache import ValueCache
+
 
 DEFAULT_TIME_ZONE = ZoneInfo("America/New_York")
 
@@ -336,3 +339,210 @@ def retrieve_daily_rainfall(
         end,
         zone=zone,
     )
+
+@dataclass(frozen=True, slots=True)
+class RainfallBaselineKey:
+    """
+    Identify a sensor-specific baseline associated
+    with a local calendar day.
+    """
+
+    sensor_id: str
+
+    baseline_date: date
+
+
+class LatestDailyRainfall:
+    """
+    Role
+    ----
+    Derive the latest daily rainfall observation using
+    cached previous-calendar-day counter baselines.
+
+    Responsibilities
+    ----------------
+    - Resolve the applicable baseline identity.
+    - Retrieve unavailable baseline values.
+    - Delegate baseline retention to a generic cache.
+    - Delegate rainfall calculation to the existing
+      daily accumulation algorithm.
+
+    Requirements
+    ------------
+    - Maintain independent sensor baselines.
+    - Select the correct baseline across midnight.
+    - Exclude observations from earlier calendar days.
+    - Avoid caching unavailable baselines.
+    - Preserve source observation timestamps.
+
+    Scope Boundaries
+    ----------------
+    Cache synchronization and value retention belong
+    to the generic ValueCache implementation.
+
+    POC Limitations
+    ---------------
+    Resolved baselines are assumed immutable until
+    explicitly invalidated.
+
+    Retained baselines are not automatically evicted.
+
+    Migration Considerations
+    ------------------------
+    Late-arriving historical observations may require
+    selective invalidation or source revision identity.
+    """
+
+    def __init__(
+        self,
+        provider: ObservationProvider,
+        *,
+        zone: ZoneInfo = DEFAULT_TIME_ZONE,
+    ):
+
+        self._provider = provider
+
+        self._zone = zone
+
+        self._cache = ValueCache[
+            RainfallBaselineKey,
+            Observation | None,
+        ]()
+
+
+    def _retrieve_baseline(
+        self,
+        key: RainfallBaselineKey,
+    ) -> Observation | None:
+        """
+        Execute the underlying baseline retrieval.
+
+        This method is independent of cache policy.
+        """
+
+        start = local_midnight(
+            key.baseline_date,
+            self._zone,
+        )
+
+        end = local_midnight(
+            key.baseline_date + timedelta(days=1),
+            self._zone,
+        )
+
+        observations = self._provider.retrieve(
+            ObservationQuery(
+                start=start,
+                end=end,
+                sensor_ids=frozenset({
+                    key.sensor_id,
+                }),
+                measurement_ids=frozenset({
+                    SOURCE_MEASUREMENT_ID,
+                }),
+            )
+        )
+
+        return max(
+            (
+                item
+                for item in observations
+                if _counter_value(item) is not None
+            ),
+            key=lambda item: item.observed_at,
+            default=None,
+        )
+
+
+    def _get_baseline(
+        self,
+        sensor_id: str,
+        day: date,
+    ) -> Observation | None:
+        """
+        Resolve the previous calendar day's baseline
+        through the generic read-through cache.
+        """
+
+        key = RainfallBaselineKey(
+            sensor_id=sensor_id,
+            baseline_date=day - timedelta(days=1),
+        )
+
+        return self._cache.get_or_load(
+            key,
+            lambda: self._retrieve_baseline(key),
+            cache_if=lambda value: value is not None,
+        )
+
+
+    def clear_baselines(self) -> None:
+        """
+        Explicitly invalidate all retained baselines.
+        """
+
+        self._cache.clear()
+
+
+    def derive(
+        self,
+        counter: Observation,
+        now: datetime,
+    ) -> Observation | None:
+        """
+        Derive accumulation from the latest raw
+        counter observation.
+
+        Return None when the latest observation cannot
+        establish the current day's accumulation.
+        """
+
+        if now.utcoffset() is None:
+
+            raise ValueError(
+                "Evaluation time must be timezone-aware"
+            )
+
+        if counter.observed_at.utcoffset() is None:
+
+            raise ValueError(
+                "Counter timestamp must be timezone-aware"
+            )
+
+        now = now.astimezone(timezone.utc)
+
+        day = now.astimezone(self._zone).date()
+
+        observed_at = counter.observed_at.astimezone(
+            timezone.utc
+        )
+
+        if observed_at.astimezone(self._zone).date() != day:
+
+            return None
+
+        if observed_at >= now:
+
+            return None
+
+        if _counter_value(counter) is None:
+
+            return None
+
+        baseline = self._get_baseline(
+            counter.sensor_id,
+            day,
+        )
+
+        if baseline is None:
+
+            return None
+
+        derived = derive_daily_rainfall(
+            [baseline, counter],
+            local_midnight(day, self._zone),
+            now,
+            zone=self._zone,
+        )
+
+        return derived[-1] if derived else None

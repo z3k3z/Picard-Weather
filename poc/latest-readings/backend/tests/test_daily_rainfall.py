@@ -8,6 +8,7 @@ from daily_rainfall import (
     derive_daily_rainfall,
     local_midnight,
     retrieve_daily_rainfall,
+    LatestDailyRainfall
 )
 
 from observations import Observation
@@ -461,3 +462,253 @@ def test_retrieval_for_window_crossing_midnight():
         0.81,
         0.02,
     ]
+
+def test_latest_rainfall_reuses_baseline():
+
+    provider = RecordingProvider([
+        counter("2026-12-23T04:59:57Z", 12.81),
+    ])
+
+    rainfall = LatestDailyRainfall(provider)
+
+    now = timestamp("2026-12-23T19:00:00Z")
+
+    first = rainfall.derive(
+        counter("2026-12-23T18:00:00Z", 13.00),
+        now,
+    )
+
+    second = rainfall.derive(
+        counter("2026-12-23T18:30:00Z", 13.20),
+        now,
+    )
+
+    assert first.value == 0.19
+
+    assert second.value == 0.39
+
+    assert len(provider.queries) == 1
+
+
+def test_latest_rainfall_midnight_key_transition():
+
+    provider = RecordingProvider([
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter("2026-12-24T04:59:57Z", 13.92),
+    ])
+
+    rainfall = LatestDailyRainfall(provider)
+
+    first = rainfall.derive(
+        counter("2026-12-23T19:00:00Z", 13.92),
+        timestamp("2026-12-23T19:01:00Z"),
+    )
+
+    second = rainfall.derive(
+        counter("2026-12-24T05:01:00Z", 13.94),
+        timestamp("2026-12-24T05:02:00Z"),
+    )
+
+    assert first.value == 1.11
+
+    assert second.value == 0.02
+
+    assert len(provider.queries) == 2
+
+    assert provider.queries[0].start == timestamp(
+        "2026-12-22T05:00:00Z"
+    )
+
+    assert provider.queries[1].start == timestamp(
+        "2026-12-23T05:00:00Z"
+    )
+
+
+def test_latest_rainfall_independent_sensor_keys():
+
+    provider = RecordingProvider([
+        counter("2026-12-23T04:59:00Z", 12.81, "WS02"),
+        counter("2026-12-23T04:59:00Z", 4.00, "WS03"),
+    ])
+
+    rainfall = LatestDailyRainfall(provider)
+
+    now = timestamp("2026-12-23T19:00:00Z")
+
+    first = rainfall.derive(
+        counter("2026-12-23T18:00:00Z", 13.00, "WS02"),
+        now,
+    )
+
+    second = rainfall.derive(
+        counter("2026-12-23T18:00:00Z", 4.25, "WS03"),
+        now,
+    )
+
+    assert first.value == 0.19
+
+    assert second.value == 0.25
+
+    assert len(provider.queries) == 2
+
+
+def test_latest_rainfall_missing_baseline_not_cached():
+
+    provider = RecordingProvider([])
+
+    rainfall = LatestDailyRainfall(provider)
+
+    latest = counter(
+        "2026-12-23T18:00:00Z",
+        13.00,
+    )
+
+    now = timestamp("2026-12-23T19:00:00Z")
+
+    assert rainfall.derive(latest, now) is None
+
+    provider.observations.append(
+        counter("2026-12-23T04:59:57Z", 12.81)
+    )
+
+    recovered = rainfall.derive(latest, now)
+
+    assert recovered.value == 0.19
+
+    assert len(provider.queries) == 2
+
+
+def test_latest_rainfall_explicit_cache_invalidation():
+
+    provider = RecordingProvider([
+        counter("2026-12-23T04:58:00Z", 12.80),
+    ])
+
+    rainfall = LatestDailyRainfall(provider)
+
+    latest = counter(
+        "2026-12-23T18:00:00Z",
+        13.00,
+    )
+
+    now = timestamp("2026-12-23T19:00:00Z")
+
+    assert rainfall.derive(latest, now).value == 0.20
+
+    provider.observations.append(
+        counter("2026-12-23T04:59:00Z", 12.81)
+    )
+
+    # The previously resolved baseline remains retained.
+
+    assert rainfall.derive(latest, now).value == 0.20
+
+    rainfall.clear_baselines()
+
+    assert rainfall.derive(latest, now).value == 0.19
+
+    assert len(provider.queries) == 2
+
+
+def test_latest_rainfall_previous_day_counter_unavailable():
+
+    provider = RecordingProvider([])
+
+    rainfall = LatestDailyRainfall(provider)
+
+    result = rainfall.derive(
+        counter("2026-12-23T04:59:57Z", 12.81),
+        timestamp("2026-12-23T05:01:00Z"),
+    )
+
+    assert result is None
+
+    assert len(provider.queries) == 0
+
+
+def test_latest_rainfall_future_counter_unavailable():
+
+    provider = RecordingProvider([])
+
+    rainfall = LatestDailyRainfall(provider)
+
+    result = rainfall.derive(
+        counter("2026-12-23T19:01:00Z", 13.00),
+        timestamp("2026-12-23T19:00:00Z"),
+    )
+
+    assert result is None
+
+    assert len(provider.queries) == 0
+
+
+def test_latest_rainfall_negative_difference_unavailable():
+
+    provider = RecordingProvider([
+        counter("2026-12-23T04:59:57Z", 12.81),
+    ])
+
+    rainfall = LatestDailyRainfall(provider)
+
+    now = timestamp("2026-12-23T19:00:00Z")
+
+    valid = rainfall.derive(
+        counter("2026-12-23T18:00:00Z", 13.00),
+        now,
+    )
+
+    invalid = rainfall.derive(
+        counter("2026-12-23T18:30:00Z", 0.10),
+        now,
+    )
+
+    assert valid.value == 0.19
+
+    assert invalid is None
+
+    assert len(provider.queries) == 1
+
+
+def test_latest_rainfall_zero_is_available():
+
+    provider = RecordingProvider([
+        counter("2026-12-23T04:59:57Z", 12.81),
+    ])
+
+    rainfall = LatestDailyRainfall(provider)
+
+    result = rainfall.derive(
+        counter("2026-12-23T18:00:00Z", 12.81),
+        timestamp("2026-12-23T19:00:00Z"),
+    )
+
+    assert result is not None
+
+    assert result.value == 0.0
+
+
+def test_latest_rainfall_preserves_observation_timestamp():
+
+    provider = RecordingProvider([
+        counter("2026-12-23T04:59:57Z", 12.81),
+    ])
+
+    rainfall = LatestDailyRainfall(provider)
+
+    latest = counter(
+        "2026-12-23T18:00:00Z",
+        13.00,
+    )
+
+    result = rainfall.derive(
+        latest,
+        timestamp("2026-12-23T19:00:00Z"),
+    )
+
+    assert result.observed_at == latest.observed_at
+
+    assert result.sensor_id == latest.sensor_id
+
+    assert result.measurement_id == "rainfall_today"
+
+    assert result.unit == "in"

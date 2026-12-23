@@ -5,11 +5,39 @@ from pathlib import Path
 from models import LatestReadings, Measurement, SensorReadings
 from sensors import SENSOR_REGISTRY
 
+from collections.abc import Callable
+
+from daily_rainfall import (
+    LatestDailyRainfall,
+    SOURCE_MEASUREMENT_ID,
+    DERIVED_MEASUREMENT_ID,
+)
+
+from jsonl_provider import JsonlObservationProvider
+
+from observations import Observation
+
 
 class LatestReadingsProvider:
 
-    def __init__(self, archive_dir: Path):
+    def __init__(
+        self,
+        archive_dir: Path,
+        *,
+        clock: Callable[[], datetime] | None = None,
+    ):
+
         self.archive_dir = archive_dir
+
+        self.daily_rainfall = LatestDailyRainfall(
+            JsonlObservationProvider(archive_dir)
+        )
+
+        self._clock = (
+            clock
+            if clock is not None
+            else lambda: datetime.now(timezone.utc)
+        )
 
     def get_latest(self) -> LatestReadings:
 
@@ -109,6 +137,7 @@ class LatestReadingsProvider:
 
                     remaining -= 1
 
+        now = self._clock()
         result = LatestReadings()
 
         for sensor in SENSOR_REGISTRY:
@@ -132,8 +161,62 @@ class LatestReadingsProvider:
                         observed_at=None,
                     )
 
+                if definition.measurement_id == SOURCE_MEASUREMENT_ID:
+                    measurement = self._derive_rainfall_measurement(
+                        sensor.sensor_id,
+                        measurement,
+                        now,
+                    )
                 sensor_readings.measurements.append(measurement)
 
             result.sensors.append(sensor_readings)
 
         return result
+
+    def _derive_rainfall_measurement(
+        self,
+        sensor_id: str,
+        measurement: Measurement,
+        now: datetime,
+    ) -> Measurement:
+        """
+        Transform the latest received cumulative counter
+        into the public daily rainfall measurement.
+
+        Preserve the contributing observation timestamp.
+
+        If the current day's accumulation cannot be
+        established, expose an unavailable measurement.
+
+        The raw counter remains an internal observation
+        and is not altered in the acquisition archive.
+        """
+
+        derived = None
+
+        if (
+            measurement.value is not None
+            and measurement.observed_at is not None
+        ):
+
+            derived = self.daily_rainfall.derive(
+                Observation(
+                    sensor_id=sensor_id,
+                    measurement_id=measurement.measurement_id,
+                    value=measurement.value,
+                    unit=measurement.unit,
+                    observed_at=measurement.observed_at,
+                ),
+                now,
+            )
+
+        return Measurement(
+            measurement_id=DERIVED_MEASUREMENT_ID,
+            value=derived.value if derived else None,
+            unit=measurement.unit,
+            observed_at=(
+                derived.observed_at
+                if derived
+                else None
+            ),
+        )
