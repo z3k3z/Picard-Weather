@@ -546,3 +546,25 @@ td {
         font-size: 0.7rem;
     }
 }
+
+/* Historical readings presentation */
+
+#history {
+    margin-top: 32px;
+    padding-top: 20px;
+    border-top: 1px solid #ddd;
+}
+
+#history-status {
+    color: #666;
+    font-size: 0.85rem;
+}
+
+#history-plots {
+    display: grid;
+    gap: 24px;
+}
+
+#history-plots:empty {
+    display: none;
+}
