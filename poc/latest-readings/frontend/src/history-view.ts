@@ -256,11 +256,18 @@ export class HistoryView {
            colors
         );
 
+        const rainfallPlot = createHistoryPlot(
+            snapshot,
+            "rainfall_today",
+            colors
+        );
+
         attachHistoryCursor(
             snapshot,
             [
                 temperaturePlot,
-                humidityPlot
+                humidityPlot,
+                rainfallPlot
             ],
             colors
         );
@@ -268,7 +275,8 @@ export class HistoryView {
         this.plotsElement.replaceChildren(
            legend,
            temperaturePlot,
-           humidityPlot
+           humidityPlot,
+           rainfallPlot
         );
     }
 }

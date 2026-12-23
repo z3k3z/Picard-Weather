@@ -77,7 +77,9 @@ const SENSOR_PALETTE = [
 
 
 type PlotMeasurement =
-    "temperature" | "humidity";
+    "temperature"
+    | "humidity"
+    | "rainfall_today";
 
 
 interface VerticalDomain {
@@ -106,6 +108,11 @@ const DEFINITIONS: Record<
     humidity: {
         title: "Relative Humidity (%)",
         unit: "%"
+    },
+
+    rainfall_today: {
+        title: "Rainfall Accumulation (in)",
+        unit: "in"
     }
 };
 
@@ -230,6 +237,43 @@ function determineVerticalDomain(
                 values.push(interval.value);
             }
         }
+    }
+
+    if (measurement === "rainfall_today") {
+
+        const observedMaximum = Math.max(
+            0,
+            ...values
+        );
+
+        const desiredStep = Math.max(
+            observedMaximum / 5,
+            0.01
+        );
+
+        const magnitude = 10 ** Math.floor(
+            Math.log10(desiredStep)
+        );
+
+        const normalized = desiredStep / magnitude;
+
+        const multiplier =
+            normalized <= 1 ? 1 :
+            normalized <= 2 ? 2 :
+            normalized <= 5 ? 5 : 10;
+
+        const step = multiplier * magnitude;
+
+        return {
+            minimum: 0,
+
+            maximum: Math.max(
+                step * 5,
+                Math.ceil(observedMaximum / step) * step
+            ),
+
+            step
+        };
     }
 
     if (values.length === 0) {
