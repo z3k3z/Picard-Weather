@@ -5,7 +5,7 @@ historical data management, analytics and web-based visualization.
 
 ## Current Capabilities
 
-The v0.3.0 proof of concept provides:
+The v0.4.0 proof of concept provides:
 
 - Continuous RF reception and decoded message collection using rtl_433.
 - Persistent, timestamped JSONL source records.
@@ -14,6 +14,7 @@ The v0.3.0 proof of concept provides:
 - Backend historical analysis and periodic analytical snapshots.
 - Observed extrema and experimental trend classification.
 - RF reception reliability and diagnostics.
+- 8 hour historical view of temperature and humidity.
 - Responsive web presentation for desktop and mobile browsers.
 
 ### Historical Lookback POC
@@ -77,7 +78,7 @@ Distributed acquisition using a Dell Wyse 3040 is planned.
 
 Continuous acquisition is operational as a native systemd service.
 
-The v0.3.0 web POC remains an interim native deployment.
+The v0.4.0 web POC remains an interim native deployment.
 Independent versioned application artifacts, containerization,
 automated deployment and rollback remain future engineering work.
 
@@ -96,7 +97,8 @@ Picard Weather originated as a subproject of the Picard repository:
 https://github.com/z3k3z/Picard
 
 The standalone repository preserves the relevant historical commits,
-development branches, integration merges and v0.3.0 release tag.
+development branches, integration merges and was split at the
+v0.3.0 release tag.
 
 ## License
 
