@@ -625,3 +625,62 @@ presentation enhancements were explicitly deferred for this release, along with
 rainfall analytics and comprehensive automated frontend testing. See the
 engineering backlog for remaining work. Future development follows the broader
 Picard platform direction, including independently deployed containerized features.
+
+
+### v0.4.0 deployment record
+
+Deployed December 23, 2026.
+
+Functional enhancements:
+
+- Historical temperature and relative humidity API.
+- Eight-hour lookback with one-minute aggregation.
+- Explicit interval value and sample count model.
+- Multi-sensor SVG scatter plots.
+- Synchronized interactive temporal cursor.
+- Independent historical retrieval once per page load.
+
+Verification:
+
+- 489 backend regression tests passed.
+- 25 historical frontend regression tests passed.
+- TypeScript compilation and Vite production build passed.
+- Independent release candidate acceptance passed.
+- Production API and browser acceptance passed.
+
+Operational changes:
+
+- Production installation separated from development repository.
+- Committed source exported using git archive.
+- Compiled frontend artifacts transferred to release directory.
+- Independent Python virtual environment established using
+  the verified dependency manifest.
+- Release source commit retained in source-commit.txt.
+- Production service redirected through a systemd override.
+- Previous v0.3.0 operational installation retained.
+
+Release installation:
+
+    ~/picard-weather-releases/v0.4.0/
+
+Production service:
+
+    weather-web-poc.service
+
+Service override:
+
+    90-release-v0.4.0.conf
+
+Production port: 8085.
+
+Release candidate acceptance port: 8087.
+
+The continuous RF acquisition service and raw data archive
+remain independent of web application deployment.
+
+Rollback is achieved by removing the release-specific
+systemd override, reloading systemd configuration and
+restarting the web service.
+
+See ../../docs/historical-lookback.md for detailed
+historical subsystem documentation.

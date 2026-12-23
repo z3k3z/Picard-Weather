@@ -81,6 +81,14 @@ The v0.3.0 web POC remains an interim native deployment.
 Independent versioned application artifacts, containerization,
 automated deployment and rollback remain future engineering work.
 
+The active web application release is v0.4.0,
+deployed December 23, 2026.
+
+Production executes from an independent, version-specific
+release installation rather than the development repository.
+
+Continuous RF acquisition remains independently operational.
+
 ## Project History
 
 Picard Weather originated as a subproject of the Picard repository:

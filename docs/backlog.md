@@ -15,10 +15,12 @@ Last updated: December 23, 2026.
 | M04A | Data characterization | In progress |
 | M04B | Measurement consumer and persistence | Pending |
 | M05-POC | Latest readings web application | v0.3.0 deployed |
+| M05-POC | Latest readings web application | v0.4.0 deployed |
 | M05 | Formal web application engineering | Pending |
 | M06 | Containerization and deployment | Pending |
 | M07 | Additional sensor integration | Partially complete |
 | M08 | Historical data and analytics | Backend analytics operational; historical lookback POC verified; formal archive engineering pending |
+| M08-POC | Historical lookback and interactive presentation | v0.4.0 deployed; observation period |
 | M09 | Operational hardening | Pending |
 
 ## RF Reception Reliability
