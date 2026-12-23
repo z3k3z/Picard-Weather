@@ -114,6 +114,8 @@ import {
     PresentationState
 } from "./presentation-state";
 
+import { HistoryView } from "./history-view";
+
 const LATEST_REFRESH_INTERVAL_MS = 15000;
 
 const ANALYSIS_REFRESH_INTERVAL_MS = 60000;
@@ -146,6 +148,11 @@ const analysisStatusElement = requireElement(
 const state = new ApplicationState();
 
 const presentationState = new PresentationState();
+
+const historyView = new HistoryView(
+    requireElement("history-status"),
+    requireElement("history-plots")
+);
 
 /**
  * Capture user-controlled presentation preferences
@@ -405,6 +412,8 @@ function startApplication(): void {
     latestPoller.start();
 
     analysisPoller.start();
+
+    historyView.start();
 }
 
 
@@ -413,6 +422,8 @@ function stopApplication(): void {
     latestPoller.stop();
 
     analysisPoller.stop();
+
+    historyView.stop();
 }
 
 

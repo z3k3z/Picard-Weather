@@ -16,6 +16,18 @@ The v0.3.0 proof of concept provides:
 - RF reception reliability and diagnostics.
 - Responsive web presentation for desktop and mobile browsers.
 
+### Historical Lookback POC
+
+- Eight-hour temperature and relative humidity history.
+- Backend aggregation into one-minute intervals.
+- Multi-sensor scatter plots.
+- Synchronized mouse, touch and keyboard cursor.
+- Explicit missing-data representation.
+- Independent historical snapshot retrieval.
+
+See [Historical Weather Lookback](docs/historical-lookback.md)
+for implementation details and verification results.
+
 ## Technology
 
 - Debian Linux
