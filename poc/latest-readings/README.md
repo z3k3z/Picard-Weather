@@ -109,7 +109,7 @@ Measurements:
 - Relative humidity
 - Wind speed
 - Wind direction
-- Cumulative rain counter
+- Daily rainfall
 - Battery status
 
 ### WS04 - Greenhouse
@@ -231,7 +231,7 @@ Both analytical endpoints use `Cache-Control: no-store`.
 | Total | 21 | 18 | 39 |
 
 Temperature and humidity are analyzed for both sensors; wind speed for WS02.
-Wind direction, battery status and cumulative rain counter remain latest-only.
+Wind direction, battery status and daily rainfall remain latest-only.
 
 ## Frontend Components
 
@@ -397,6 +397,11 @@ are currently excluded from classification.
 
 Trend indicators represent classifications rather than
 actual historical plots.
+
+## Daily Rainfall Accumulation
+[Daily Rainfall Accumulation](../../docs/daily-rainfall.md)
+
+[Generic Read-Through Value Cache](../../docs/value-cache.md)
 
 ## Development Execution
 
@@ -600,7 +605,6 @@ a restart.
 - Battery observation freshness and independent age timer are deferred.
 - Card reconstruction may interrupt keyboard focus, tooltips and animation phases.
 - Browser background throttling may delay polling.
-- No public historical series endpoint, rainfall counter analysis or interactive history view.
 - Single-process in-memory cache; raw retrieval cost grows with archive workload.
 - Limited trend description accessibility on touch devices.
 - No formal production application architecture.

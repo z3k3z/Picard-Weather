@@ -29,6 +29,15 @@ The v0.4.0 proof of concept provides:
 See [Historical Weather Lookback](docs/historical-lookback.md)
 for implementation details and verification results.
 
+### Daily Rainfall POC
+
+- Rainfall accumulation since local midnight.
+- Sensor-specific previous-day baseline resolution.
+- Eight-hour historical rainfall scatter plot.
+- Shared temporal cursor across three historical plots.
+
+See [Daily Rainfall Accumulation](docs/daily-rainfall.md).
+
 ## Technology
 
 - Debian Linux

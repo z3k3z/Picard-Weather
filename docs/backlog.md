@@ -188,6 +188,28 @@ Status: Deferred formal design.
 - Define retention, recovery, data quality and migration requirements before
   committing to storage technology.
 
+## Daily Rainfall POC
+
+Status: Development acceptance complete December 23, 2026.
+
+R00-R08 completed. R09 deployment pending.
+
+Daily rainfall accumulation, previous-day baseline
+resolution, generic caching, historical aggregation
+and interactive presentation are verified.
+
+561 backend and 30 frontend regression tests passed.
+
+Remaining work:
+
+- Counter reset and rollover empirical characterization.
+- Rainfall rates and arbitrary-period accumulation.
+- Reception-gap attribution uncertainty.
+- Late-arriving observation and baseline correction handling.
+
+See [Daily Rainfall Accumulation](daily-rainfall.md).
+See [Generic Read-Through Value Cache](value-cache.md).
+
 ## Formal Application Engineering
 
 Status: Pending.
@@ -246,3 +268,4 @@ distinguishable from locally measured sensor observations.
 
 Provider selection, data contracts and presentation design
 remain pending.
+
