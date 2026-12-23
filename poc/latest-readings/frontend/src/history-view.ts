@@ -45,6 +45,15 @@ import type {
     HistoricalReadings
 } from "./history-models";
 
+import {
+    createHistoryPlot,
+    createSensorColors
+} from "./history-plot";
+
+import {
+    attachHistoryCursor
+} from "./history-cursor";
+
 const LOOKBACK_MINUTES = 480;
 
 const REQUEST_TIMEOUT_MS = 5000;
@@ -195,29 +204,71 @@ export class HistoryView {
             + ` | ${snapshot.series.length} series`
             + ` | ${snapshot.interval_count} intervals`;
 
+        const colors = createSensorColors(snapshot);
 
-        // Temporary verification presentation.
-        // This will be replaced by scatter plots.
+        const legend = document.createElement("div");
 
-        const summary = document.createElement("ul");
+        legend.className = "history-legend";
+
+        const displayedSensors = new Set<string>();
 
         for (const series of snapshot.series) {
 
-            const populated = series.intervals.filter(
-                interval => interval.count > 0
-            ).length;
+           if (displayedSensors.has(series.sensor_id)) {
 
-            const entry = document.createElement("li");
+              continue;
+           }
 
-            entry.textContent =
-                `${series.sensor_name}`
-                + ` — ${series.measurement_id}`
-                + `: ${populated}`
-                + `/${snapshot.interval_count} intervals`;
+           displayedSensors.add(series.sensor_id);
 
-            summary.appendChild(entry);
+           const entry = document.createElement("span");
+
+           entry.className = "history-legend-entry";
+
+           const marker = document.createElement("span");
+
+           marker.className = "history-legend-marker";
+
+           marker.style.backgroundColor =
+              colors.get(series.sensor_id) ?? "#555";
+
+           marker.setAttribute("aria-hidden", "true");
+
+           const label = document.createElement("span");
+
+           label.textContent = series.sensor_name;
+
+           entry.append(marker, label);
+
+           legend.appendChild(entry);
         }
 
-        this.plotsElement.replaceChildren(summary);
+
+        const temperaturePlot = createHistoryPlot(
+           snapshot,
+           "temperature",
+           colors
+        );
+
+        const humidityPlot = createHistoryPlot(
+           snapshot,
+           "humidity",
+           colors
+        );
+
+        attachHistoryCursor(
+            snapshot,
+            [
+                temperaturePlot,
+                humidityPlot
+            ],
+            colors
+        );
+
+        this.plotsElement.replaceChildren(
+           legend,
+           temperaturePlot,
+           humidityPlot
+        );
     }
 }

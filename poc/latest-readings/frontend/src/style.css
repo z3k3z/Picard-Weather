@@ -568,3 +568,104 @@ td {
 #history-plots:empty {
     display: none;
 }
+
+/* Historical scatter plots */
+
+.history-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 20px;
+    font-size: 0.85rem;
+}
+
+.history-legend-entry {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.history-legend-marker {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.history-plot {
+    min-width: 0;
+}
+
+.history-plot h3 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+}
+
+.history-plot-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.history-grid {
+    stroke: #ddd;
+    stroke-width: 1;
+}
+
+.history-axis {
+    stroke: #999;
+    stroke-width: 1;
+}
+
+.history-axis-label {
+    fill: #555;
+    font-family: system-ui, sans-serif;
+    font-size: 13px;
+}
+
+.history-plot-point {
+    opacity: 0.8;
+}
+
+/* Historical cursor interaction */
+
+.history-plot-svg {
+    cursor: crosshair;
+    touch-action: pan-y;
+}
+
+.history-cursor {
+    stroke: #555;
+    stroke-width: 1.2;
+    stroke-dasharray: 4 3;
+    pointer-events: none;
+}
+
+.history-cursor-readout {
+    background: #f6f7f8;
+    border: 1px solid #e0e0e0;
+    border-radius: 5px;
+    padding: 10px 12px;
+    font-size: 0.85rem;
+}
+
+.history-cursor-time {
+    color: #666;
+    margin-bottom: 8px;
+}
+
+.history-cursor-reading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 3px 0;
+}
+
+.history-cursor-value {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
