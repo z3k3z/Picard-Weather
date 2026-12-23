@@ -193,6 +193,13 @@ function formatIntervalValue(
 
             break;
 
+        case "rainfall_today":
+
+            value =
+                `${interval.value.toFixed(2)} ${series.unit}`;
+
+            break;
+
         default:
 
             value =

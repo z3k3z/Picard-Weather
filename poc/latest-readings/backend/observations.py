@@ -32,9 +32,18 @@ Requirements
 
 Semantics
 ---------
-An observation represents an actual received and normalized
-measurement associated with a specific sensor, measurement
-identifier, unit and observation timestamp.
+An observation represents a normalized received measurement
+or a derived measurement associated with a specific sensor,
+measurement identifier, unit and observation timestamp.
+
+Derived observations retain the observation timestamp of the
+received measurement from which they were calculated.
+
+Derived measurements are identified independently of their
+source measurements.
+
+Calculated observations do not imply that additional RF
+transmissions were received.
 
 Observation timestamps returned by providers shall be
 timezone-aware and normalized to UTC.

@@ -310,3 +310,19 @@ Future engineering should consider:
 - Dedicated historical views and navigation.
 - Historical data quality and reception characterization.
 - Automated browser-level integration testing.
+
+## v0.5.0 Rainfall Extension
+
+December 23, 2026.
+
+The historical POC now includes derived daily rainfall
+accumulation in addition to temperature and humidity.
+
+The current registered sensor inventory produces five
+measurement series, each containing 480 intervals for
+an eight-hour lookback.
+
+Existing aggregation, interval contracts, plot geometry
+and cursor coordination remain unchanged.
+
+See [Daily Rainfall Accumulation](daily-rainfall.md).
