@@ -312,6 +312,39 @@ require at least two events and exclude leading/trailing gaps at window edges.
 Reception statistics do not distinguish RF loss from acquisition downtime.
 RSSI, SNR and long-term reception characterization remain deferred.
 
+## Historical Lookback and Interactive Presentation
+
+The historical lookback POC retrieves an eight-hour
+historical snapshot containing one-minute aggregated
+temperature and relative humidity measurements.
+
+Endpoint:
+
+    GET /api/weather/history?lookback_minutes=480
+
+Historical data is retrieved once per page load and
+remains independent of periodic latest-reading and
+analytical snapshot retrieval.
+
+Native SVG scatter plots share a common temporal
+domain and synchronized interval-selection cursor.
+
+Historical values are computed by the backend.
+
+Missing observations are explicitly represented and
+are not interpolated.
+
+Development acceptance, December 23, 2026:
+
+- 489 backend tests passed in 2.19 seconds.
+- 25 historical frontend tests passed.
+- TypeScript compilation and production build verified.
+- Manual historical presentation acceptance completed.
+
+See [Historical Weather Lookback](../../docs/historical-lookback.md)
+for the complete technical specification, performance
+characterization and engineering constraints.
+
 ## Trend Classification
 
 The following classifications are supported:

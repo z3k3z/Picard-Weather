@@ -1,6 +1,6 @@
 # Picard Weather - Engineering Backlog
 
-Last updated: December 19, 2026.
+Last updated: December 23, 2026.
 
 ## Milestone Status
 
@@ -18,7 +18,7 @@ Last updated: December 19, 2026.
 | M05 | Formal web application engineering | Pending |
 | M06 | Containerization and deployment | Pending |
 | M07 | Additional sensor integration | Partially complete |
-| M08 | Historical data and analytics | Backend analytics POC operational; formal archive and history API pending |
+| M08 | Historical data and analytics | Backend analytics operational; historical lookback POC verified; formal archive engineering pending |
 | M09 | Operational hardening | Pending |
 
 ## RF Reception Reliability
@@ -128,13 +128,48 @@ Status: A10.10 deferred by explicit decision; accepted POC limitations.
   require explicit handling. Centralize policy and verify outage recovery.
 - Measurement change animations for temperature, humidity and rainfall; compare
   rendered values, avoid initial/unchanged/age-only triggers, respect reduced motion.
-- Interactive sensor history views with selectable interval (to be designed),
-  timestamp/reading inspection, touch support and explicit gap semantics.
+- Historical scatter plots, synchronized temporal cursor, reading inspection,
+  touch support and explicit missing-interval semantics validated by the
+  historical lookback POC.
+- Dedicated sensor history views, selectable lookback duration, selectable
+  aggregation resolution and history navigation remain deferred.
   Exclude diagnostic control interactions from history navigation.
 - Targeted DOM updates, keyboard focus preservation, tooltip and battery
   animation continuity.
-- A10.11 persistent automated frontend tests deferred; incremental verification
-  completed. Review poller callback error isolation and nested response validation.
+- Historical API contract and temporal coordinate transformation tests
+  established: 25 automated frontend tests passed.
+- Comprehensive automated frontend regression and browser integration
+  testing remain deferred.
+- Review poller callback error isolation and nested response validation.
+
+## Historical Lookback POC
+
+Status: Development acceptance complete December 23, 2026.
+
+H00-H08 completed: temporal aggregation, interval contracts,
+historical API, independent frontend retrieval, scatter plots,
+synchronized cursor interaction, regression tests and
+engineering documentation.
+
+H09: Merge and deployment pending.
+
+Verified:
+
+- 489 backend regression tests.
+- 25 historical frontend regression tests.
+- TypeScript compilation and production build.
+- Manual rendering and interaction acceptance.
+
+Deferred enhancements:
+
+- Selectable temporal boundaries and aggregation resolution.
+- Dedicated historical views and navigation.
+- Additional historical measurement types.
+- Historical analytical overlays.
+- Expanded data coverage and quality characterization.
+- Automated browser-level acceptance tests.
+
+See [Historical Weather Lookback](historical-lookback.md).
 
 ## Historical Data Engineering
 
@@ -144,7 +179,9 @@ Status: Deferred formal design.
 - Separate historical archive; schema may differ from working archive.
 - Age-dependent resolution reduction preserving provenance, coverage, observed
   extrema, counter accumulation/time uncertainty and reception statistics.
-- On-demand historical series API and query performance; maintain UTC semantics.
+- Extend the validated historical series API to optimized working and
+  historical archives; characterize query performance and maintain
+  UTC temporal semantics.
 - Distinguish sensor availability, RF reception and acquisition downtime.
 - Define retention, recovery, data quality and migration requirements before
   committing to storage technology.

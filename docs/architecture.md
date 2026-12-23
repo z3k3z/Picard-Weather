@@ -42,6 +42,30 @@ measurement trends from locally accumulated observations.
 Native systemd services, JSONL retrieval and single-process
 analytical caching are interim implementation choices.
 
+### Historical Lookback POC
+
+Historical measurement retrieval and temporal aggregation
+are backend responsibilities.
+
+The historical API exposes aggregated measurement series
+through a versioned data contract with common temporal
+boundaries.
+
+The presentation layer consumes these series without
+performing additional aggregation or reconstructing
+missing observations.
+
+The current implementation retrieves observations
+directly from the raw JSONL archive. This is an interim
+implementation and does not establish the storage
+architecture for the formal working or historical archives.
+
+See [Historical Weather Lookback](historical-lookback.md).
+
+Independent ingestion, sanitized working storage,
+age-dependent resolution reduction and historical archive
+design remain part of the formal architectural direction.
+
 ## Distributed Acquisition
 
 A dedicated Linux acquisition node will decouple RF reception
