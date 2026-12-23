@@ -96,6 +96,7 @@ from analysis_config import DEFAULT_REFRESH_INTERVAL_SECONDS
 from analysis_orchestrator import AnalysisOrchestrator
 from analysis_service import PeriodicAnalysisService
 from analysis_api import router as analysis_router
+from history_api import create_history_router
 
 from jsonl_provider import JsonlObservationProvider
 from reception_provider import JsonlReceptionProvider
@@ -183,6 +184,12 @@ def get_latest_readings() -> LatestReadings:
 
 
 app.include_router(analysis_router)
+
+app.include_router(
+    create_history_router(
+        JsonlObservationProvider(ARCHIVE_DIR)
+    )
+)
 
 
 frontend_dir = (
