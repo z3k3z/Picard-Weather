@@ -1,0 +1,463 @@
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+from daily_rainfall import (
+    DEFAULT_TIME_ZONE,
+    DERIVED_MEASUREMENT_ID,
+    derive_daily_rainfall,
+    local_midnight,
+    retrieve_daily_rainfall,
+)
+
+from observations import Observation
+
+
+UTC = timezone.utc
+
+
+def timestamp(value: str) -> datetime:
+
+    return datetime.fromisoformat(value).astimezone(UTC)
+
+
+START = timestamp("2026-12-23T05:00:00Z")
+END = timestamp("2026-12-24T05:00:00Z")
+
+
+def counter(
+    observed_at: str,
+    value,
+    sensor_id: str = "WS02",
+    unit: str = "in",
+    measurement_id: str = "rain_counter",
+) -> Observation:
+
+    return Observation(
+        sensor_id=sensor_id,
+        measurement_id=measurement_id,
+        value=value,
+        unit=unit,
+        observed_at=timestamp(observed_at),
+    )
+
+
+def derive(*observations):
+
+    return derive_daily_rainfall(
+        observations,
+        START,
+        END,
+    )
+
+
+def test_daily_accumulation():
+
+    result = derive(
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter("2026-12-23T05:00:34Z", 12.83),
+        counter("2026-12-23T19:14:56Z", 13.92),
+    )
+
+    assert [item.value for item in result] == [
+        0.02,
+        1.11,
+    ]
+
+
+def test_unchanged_counter_is_valid_zero():
+
+    result = derive(
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter("2026-12-23T05:00:34Z", 12.81),
+    )
+
+    assert len(result) == 1
+    assert result[0].value == 0.0
+
+
+def test_latest_previous_day_baseline_selected():
+
+    result = derive(
+        counter("2026-12-23T02:00:00Z", 12.70),
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter("2026-12-23T06:00:00Z", 12.91),
+    )
+
+    assert result[0].value == 0.10
+
+
+def test_missing_baseline():
+
+    result = derive(
+        counter("2026-12-23T06:00:00Z", 12.91),
+    )
+
+    assert result == []
+
+
+def test_older_calendar_day_is_not_a_baseline():
+
+    result = derive(
+        counter("2026-12-22T04:59:57Z", 12.81),
+        counter("2026-12-23T06:00:00Z", 12.91),
+    )
+
+    assert result == []
+
+
+def test_baseline_without_current_observations():
+
+    result = derive(
+        counter("2026-12-23T04:59:57Z", 12.81),
+    )
+
+    assert result == []
+
+
+def test_negative_accumulation_excluded():
+
+    result = derive(
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter("2026-12-23T06:00:00Z", 0.10),
+    )
+
+    assert result == []
+
+
+def test_long_reception_gap_accepted():
+
+    result = derive(
+        counter("2026-12-22T12:00:00Z", 12.81),
+        counter("2026-12-23T19:00:00Z", 13.92),
+    )
+
+    assert len(result) == 1
+    assert result[0].value == 1.11
+
+
+def test_sensor_baselines_are_independent():
+
+    result = derive(
+        counter("2026-12-23T04:59:00Z", 12.81, "WS02"),
+        counter("2026-12-23T04:59:00Z", 4.00, "WS03"),
+        counter("2026-12-23T06:00:00Z", 13.00, "WS02"),
+        counter("2026-12-23T06:00:00Z", 4.25, "WS03"),
+    )
+
+    assert {
+        item.sensor_id: item.value
+        for item in result
+    } == {
+        "WS02": 0.19,
+        "WS03": 0.25,
+    }
+
+
+def test_baseline_not_shared_between_sensors():
+
+    result = derive(
+        counter("2026-12-23T04:59:00Z", 12.81, "WS02"),
+        counter("2026-12-23T06:00:00Z", 4.25, "WS03"),
+    )
+
+    assert result == []
+
+
+def test_half_open_temporal_boundaries():
+
+    result = derive(
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter("2026-12-23T05:00:00Z", 12.82),
+        counter("2026-12-24T04:59:59Z", 13.00),
+        counter("2026-12-24T05:00:00Z", 13.01),
+    )
+
+    assert len(result) == 2
+
+    assert result[0].observed_at == START
+
+    assert result[-1].observed_at < END
+
+
+def test_derived_observation_metadata():
+
+    source = counter(
+        "2026-12-23T06:00:00Z",
+        13.00,
+    )
+
+    result = derive(
+        counter("2026-12-23T04:59:57Z", 12.81),
+        source,
+    )
+
+    derived = result[0]
+
+    assert derived.sensor_id == source.sensor_id
+
+    assert derived.measurement_id == DERIVED_MEASUREMENT_ID
+
+    assert derived.unit == "in"
+
+    assert derived.observed_at == source.observed_at
+
+
+def test_chronological_output_from_unsorted_input():
+
+    result = derive(
+        counter("2026-12-23T19:00:00Z", 13.92),
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter("2026-12-23T06:00:00Z", 12.91),
+    )
+
+    assert [item.value for item in result] == [
+        0.10,
+        1.11,
+    ]
+
+
+@pytest.mark.parametrize(
+    "invalid_value",
+    [
+        True,
+        False,
+        "12.81",
+        -1,
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+    ],
+)
+def test_invalid_counter_value(invalid_value):
+
+    result = derive(
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter("2026-12-23T06:00:00Z", invalid_value),
+    )
+
+    assert result == []
+
+
+def test_invalid_latest_baseline_uses_latest_valid():
+
+    result = derive(
+        counter("2026-12-23T04:58:00Z", 12.81),
+        counter("2026-12-23T04:59:57Z", -1),
+        counter("2026-12-23T06:00:00Z", 13.00),
+    )
+
+    assert result[0].value == 0.19
+
+
+def test_incompatible_unit_excluded():
+
+    result = derive(
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter("2026-12-23T06:00:00Z", 13.00, unit="mm"),
+    )
+
+    assert result == []
+
+
+def test_other_measurement_excluded():
+
+    result = derive(
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter(
+            "2026-12-23T06:00:00Z",
+            65.0,
+            measurement_id="temperature",
+        ),
+    )
+
+    assert result == []
+
+
+def test_accumulation_resets_across_midnight():
+
+    observations = [
+        counter("2026-12-22T04:59:00Z", 12.00),
+        counter("2026-12-23T04:58:00Z", 12.80),
+        counter("2026-12-23T04:59:00Z", 12.81),
+        counter("2026-12-23T05:01:00Z", 12.83),
+        counter("2026-12-23T05:02:00Z", 12.85),
+    ]
+
+    result = derive_daily_rainfall(
+        observations,
+        timestamp("2026-12-23T04:58:00Z"),
+        timestamp("2026-12-23T05:03:00Z"),
+    )
+
+    assert [item.value for item in result] == [
+        0.80,
+        0.81,
+        0.02,
+        0.04,
+    ]
+
+
+def test_missing_baseline_after_midnight():
+
+    observations = [
+        counter("2026-12-22T04:59:00Z", 12.00),
+        counter("2026-12-23T05:01:00Z", 12.83),
+    ]
+
+    result = derive_daily_rainfall(
+        observations,
+        timestamp("2026-12-23T04:58:00Z"),
+        timestamp("2026-12-23T05:03:00Z"),
+    )
+
+    assert result == []
+
+
+def test_spring_daylight_saving_boundary():
+
+    start = local_midnight(
+        date(2026, 3, 8),
+        DEFAULT_TIME_ZONE,
+    )
+
+    end = local_midnight(
+        date(2026, 3, 9),
+        DEFAULT_TIME_ZONE,
+    )
+
+    assert end - start == timedelta(hours=23)
+
+
+def test_autumn_daylight_saving_boundary():
+
+    start = local_midnight(
+        date(2026, 11, 1),
+        DEFAULT_TIME_ZONE,
+    )
+
+    end = local_midnight(
+        date(2026, 11, 2),
+        DEFAULT_TIME_ZONE,
+    )
+
+    assert end - start == timedelta(hours=25)
+
+
+def test_timezone_naive_window_rejected():
+
+    with pytest.raises(ValueError):
+        derive_daily_rainfall(
+            [],
+            START.replace(tzinfo=None),
+            END,
+        )
+
+
+def test_invalid_window_rejected():
+
+    with pytest.raises(ValueError):
+        derive_daily_rainfall(
+            [],
+            END,
+            START,
+        )
+
+
+def test_timezone_naive_observation_rejected():
+
+    observation = Observation(
+        sensor_id="WS02",
+        measurement_id="rain_counter",
+        value=12.81,
+        unit="in",
+        observed_at=START.replace(tzinfo=None),
+    )
+
+    with pytest.raises(ValueError):
+        derive(observation)
+
+
+class RecordingProvider:
+
+    def __init__(self, observations):
+
+        self.observations = observations
+        self.queries = []
+
+    def retrieve(self, query):
+
+        self.queries.append(query)
+
+        return [
+            item
+            for item in self.observations
+            if query.start <= item.observed_at < query.end
+            and (
+                query.sensor_ids is None
+                or item.sensor_id in query.sensor_ids
+            )
+            and (
+                query.measurement_ids is None
+                or item.measurement_id in query.measurement_ids
+            )
+        ]
+
+
+def test_retrieval_includes_previous_local_day():
+
+    provider = RecordingProvider([
+        counter("2026-12-23T04:59:57Z", 12.81),
+        counter("2026-12-23T06:00:00Z", 13.00),
+    ])
+
+    result = retrieve_daily_rainfall(
+        provider,
+        START,
+        END,
+        sensor_ids=frozenset({"WS02"}),
+    )
+
+    assert len(provider.queries) == 1
+
+    query = provider.queries[0]
+
+    assert query.start == timestamp(
+        "2026-12-22T05:00:00Z"
+    )
+
+    assert query.end == END
+
+    assert query.sensor_ids == frozenset({"WS02"})
+
+    assert query.measurement_ids == frozenset({
+        "rain_counter"
+    })
+
+    assert result[0].value == 0.19
+
+
+def test_retrieval_for_window_crossing_midnight():
+
+    provider = RecordingProvider([
+        counter("2026-12-22T04:59:00Z", 12.00),
+        counter("2026-12-23T04:59:00Z", 12.81),
+        counter("2026-12-23T05:01:00Z", 12.83),
+    ])
+
+    result = retrieve_daily_rainfall(
+        provider,
+        timestamp("2026-12-23T04:58:00Z"),
+        timestamp("2026-12-23T05:03:00Z"),
+    )
+
+    query = provider.queries[0]
+
+    assert query.start == timestamp(
+        "2026-12-21T05:00:00Z"
+    )
+
+    assert [item.value for item in result] == [
+        0.81,
+        0.02,
+    ]
