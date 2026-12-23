@@ -13,6 +13,140 @@ from daily_rainfall import (
 
 from observations import Observation
 
+from temporal_aggregation import (
+    AggregationWindow,
+    SeriesDefinition,
+    aggregate_observations,
+)
+
+def aggregate_rainfall(
+    observations,
+    start,
+    end,
+):
+
+    window = AggregationWindow(
+        start=start,
+        end=end,
+        interval_seconds=60,
+    )
+
+    derived = derive_daily_rainfall(
+        observations,
+        start,
+        end,
+    )
+
+    definition = SeriesDefinition(
+        sensor_id="WS02",
+        measurement_id="rainfall_today",
+        unit="in",
+    )
+
+    result = aggregate_observations(
+        derived,
+        [definition],
+        window,
+    )
+
+    return result[0].buckets
+
+
+def test_rainfall_interval_arithmetic_mean():
+
+    observations = [
+        counter("2026-12-23T04:59:57Z", 12.54),
+        counter("2026-12-23T15:15:03Z", 12.60),
+        counter("2026-12-23T15:15:22Z", 12.61),
+        counter("2026-12-23T15:15:41Z", 12.63),
+    ]
+
+    buckets = aggregate_rainfall(
+        observations,
+        timestamp("2026-12-23T15:15:00Z"),
+        timestamp("2026-12-23T15:16:00Z"),
+    )
+
+    assert len(buckets) == 1
+
+    assert buckets[0].mean == pytest.approx(
+        (0.06 + 0.07 + 0.09) / 3
+    )
+
+    assert buckets[0].sample_count == 3
+
+
+def test_rainfall_aggregation_preserves_empty_intervals():
+
+    observations = [
+        counter("2026-12-23T04:59:57Z", 12.54),
+        counter("2026-12-23T15:15:03Z", 12.60),
+        counter("2026-12-23T15:17:03Z", 12.63),
+    ]
+
+    buckets = aggregate_rainfall(
+        observations,
+        timestamp("2026-12-23T15:15:00Z"),
+        timestamp("2026-12-23T15:18:00Z"),
+    )
+
+    assert len(buckets) == 3
+
+    assert buckets[0].mean == pytest.approx(0.06)
+
+    assert buckets[1].mean is None
+
+    assert buckets[1].sample_count == 0
+
+    assert buckets[2].mean == pytest.approx(0.09)
+
+
+def test_rainfall_aggregation_across_midnight():
+
+    observations = [
+        counter("2026-12-22T04:59:00Z", 12.00),
+        counter("2026-12-23T04:59:10Z", 12.80),
+        counter("2026-12-23T04:59:40Z", 12.81),
+        counter("2026-12-23T05:00:10Z", 12.81),
+        counter("2026-12-23T05:00:40Z", 12.83),
+    ]
+
+    buckets = aggregate_rainfall(
+        observations,
+        timestamp("2026-12-23T04:59:00Z"),
+        timestamp("2026-12-23T05:01:00Z"),
+    )
+
+    assert len(buckets) == 2
+
+    assert buckets[0].mean == pytest.approx(0.805)
+
+    assert buckets[0].sample_count == 2
+
+    assert buckets[1].mean == pytest.approx(0.01)
+
+    assert buckets[1].sample_count == 2
+
+
+def test_rainfall_aggregation_without_baseline():
+
+    observations = [
+        counter("2026-12-23T15:15:03Z", 12.60),
+    ]
+
+    buckets = aggregate_rainfall(
+        observations,
+        timestamp("2026-12-23T15:15:00Z"),
+        timestamp("2026-12-23T15:18:00Z"),
+    )
+
+    assert len(buckets) == 3
+
+    assert all(
+        bucket.mean is None
+        and bucket.sample_count == 0
+        for bucket in buckets
+    )
 
 UTC = timezone.utc
 
